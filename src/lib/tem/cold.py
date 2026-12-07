@@ -1,11 +1,10 @@
 """Hold ONE message when resuming a big conversation after a long pause (S4, zero tokens).
 Sending the same message again releases the pause; commands and automatic notifications are never held."""
 
-import hashlib
 import time
 from pathlib import Path
 
-from . import config, note, paths, telemetry, transcript
+from . import config, paths, telemetry, transcript
 
 
 def _duration(minutes: int) -> str:
@@ -30,6 +29,9 @@ def check(event: dict, cfg: dict, now: float | None = None) -> str:
     minutes = int(((now or time.time()) - last["at"]) // 60)
     if minutes < int(opts.get("idle_minutes", 55)) or last["tokens"] < int(opts.get("min_tokens", 150_000)):
         return ""
+    # Imported only when a message may be held: every other prompt skips this cost.
+    import hashlib
+    from . import note
     state = telemetry.load_state(session_id)
     held = state.get("cold_held") or {}
     digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()

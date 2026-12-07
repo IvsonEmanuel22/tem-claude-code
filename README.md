@@ -1,7 +1,7 @@
 # TEM · Token Efficiency Manager
 
 ![status](https://img.shields.io/badge/status-beta-orange)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.0--beta-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.1--beta-blue)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![plataforma](https://img.shields.io/badge/testado%20em-Windows-lightgrey)

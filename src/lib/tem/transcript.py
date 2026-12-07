@@ -51,9 +51,18 @@ def read_tail(path: Path, max_bytes: int = 4_000_000) -> list:
 def last_request(path: Path) -> dict | None:
     """Model, time (epoch seconds) and context size of the latest main-thread answer.
     None when there is none, or when a compaction happened after it (the size is stale)."""
-    for rec in reversed(read_tail(path)):
+    for max_bytes in (256_000, 4_000_000):  # the answer is almost always near the end
+        found, answer = _scan_back(read_tail(path, max_bytes))
+        if found:
+            return answer
+    return None
+
+
+def _scan_back(records: list) -> tuple[bool, dict | None]:
+    """(True, answer or None) when `records` settles last_request; (False, None) to read more."""
+    for rec in reversed(records):
         if rec.get("type") == "system" and rec.get("subtype") == "compact_boundary":
-            return None
+            return True, None
         if rec.get("type") != "assistant" or rec.get("isSidechain"):
             continue
         usage = message(rec).get("usage")
@@ -66,9 +75,9 @@ def last_request(path: Path) -> dict | None:
         try:
             at = datetime.fromisoformat(str(rec.get("timestamp")).replace("Z", "+00:00")).timestamp()
         except ValueError:
-            return None
-        return {"model": str(message(rec).get("model") or ""), "at": at, "tokens": tokens}
-    return None
+            return True, None
+        return True, {"model": str(message(rec).get("model") or ""), "at": at, "tokens": tokens}
+    return False, None
 
 
 def message(rec: dict) -> dict:

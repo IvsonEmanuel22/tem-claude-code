@@ -2,8 +2,6 @@
 
 import json
 import sys
-import time
-import traceback
 
 from . import paths
 
@@ -39,6 +37,8 @@ def run(main) -> None:
         main()
     except Exception:
         try:
+            import time
+            import traceback
             log = paths.tem_home() / "errors.log"
             log.parent.mkdir(parents=True, exist_ok=True)
             tb = traceback.format_exc().splitlines()[-3:]

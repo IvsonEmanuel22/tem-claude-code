@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from tem import config, docs, hookio, note, paths  # noqa: E402
+from tem import config, docs, hookio, paths  # noqa: E402
 
 
 def main() -> None:
@@ -23,6 +23,7 @@ def main() -> None:
         if progress.exists():
             core += f"\nProject state: {progress.as_posix()} (read it only if the next step needs it)."
     if source == "clear" and config.is_active(cfg, "auto_note"):
+        from tem import note
         previous = note.keep_previous(cwd, cfg)
         if previous:
             core += (f"\nWhere the previous conversation stopped: {previous.as_posix()} "

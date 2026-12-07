@@ -3,11 +3,12 @@
 import json
 import os
 import subprocess
+import sys
 import time
 import unittest
 from datetime import datetime, timezone
 
-from helpers import IsolatedHome, assistant, run_hook, write_jsonl
+from helpers import SRC, IsolatedHome, assistant, run_hook, write_jsonl
 
 from tem import config, note, redact, subagent, transcript
 
@@ -288,6 +289,20 @@ class SubagentTests(Base):
         write_jsonl(self.t, [assistant("m1", model="claude-opus-5-5", ts=iso(5)),
                              assistant("m2", model="claude-haiku-5-5", sidechain=True, ts=iso(1))])
         self.assertEqual(transcript.last_request(self.t)["model"], "claude-opus-5-5")
+
+
+class SpeedTests(Base):
+    def test_last_request_reads_further_back_when_the_end_has_no_answer(self):
+        write_jsonl(self.t, [assistant("m1", ts=iso(5))] + [user("x" * 100_000)] * 5)
+        self.assertEqual(transcript.last_request(self.t)["model"], "claude-opus-5-5")
+
+    def test_a_normal_prompt_does_not_load_the_note_code(self):
+        write_jsonl(self.t, [assistant("m1", ts=iso(5))])
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from tem import cold; "
+                "cold.check({'prompt': 'oi', 'session_id': 's', 'transcript_path': sys.argv[2]}, {}); "
+                "print('tem.note' in sys.modules, 'subprocess' in sys.modules)")
+        r = subprocess.run([sys.executable, "-c", code, str(SRC / "lib"), str(self.t)], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "False False", r.stderr)
 
 
 if __name__ == "__main__":

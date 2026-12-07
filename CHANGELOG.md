@@ -1,6 +1,9 @@
 # Changelog
 
-## Não lançado
+## v0.2.1-beta (2026-12-07)
+
+- Hooks mais leves: o tempo antes de cada mensagem caiu de ~129 ms para ~75 ms, medido num Windows com uma conversa sintética de 80 MB.
+- A demora ao reabrir uma conversa grande é quase toda do app: nas medições (`claude -p`, não o app desktop), o TEM somou cerca de 0,2 s.
 
 - Documentação: conversas abertas antes da instalação só mostram o indicador depois de sair do app por completo e abrir de novo.
 
