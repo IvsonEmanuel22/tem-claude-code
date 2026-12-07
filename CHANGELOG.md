@@ -1,5 +1,9 @@
 # Changelog
 
+## Não lançado
+
+- Documentação: conversas abertas antes da instalação só mostram o indicador depois de sair do app por completo e abrir de novo.
+
 ## v0.2.0-beta (2026-12-07)
 
 Novo:

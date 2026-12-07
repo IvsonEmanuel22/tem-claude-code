@@ -124,7 +124,7 @@ Se concordar, instale (ele pede confirmação):
 python src/scripts/tem.py install
 ```
 
-Depois, **feche e abra o Claude Code** e comece uma sessão nova. Para conferir:
+Depois, **saia do app por completo** (não basta fechar a janela: use também o ícone perto do relógio, se houver) e abra de novo. Conversas que já estavam abertas só ganham o indicador depois disso. Para conferir:
 
 ```powershell
 python src/scripts/tem.py doctor
@@ -224,6 +224,8 @@ Exemplos de alertas:
 **Quanto eu vou economizar?** Não sabemos. Veja [Por que funciona](#por-que-funciona).
 
 **Não apareceu nada no app.** Feche e abra o Claude Code, comece uma sessão nova, rode `doctor` e confira se o app está atualizado. Se continuar, [abra uma issue](../../issues).
+
+**O indicador aparece nas conversas novas, mas não nas antigas.** O indicador é carregado quando o processo da conversa começa. Uma conversa que já estava aberta antes da instalação (ou de uma atualização que mude a pasta do indicador) continua no processo antigo, mesmo que você clique nela de novo; os hooks, ao contrário, passam a valer nela. Termine o que estiver rodando, saia do app por completo e abra de novo: ao reabrir, a conversa antiga carrega o indicador. O histórico não se perde.
 
 **Preciso do app desktop?** Para o indicador, é o caminho testado. Os hooks e a skill são do Claude Code, mas no terminal o conjunto não foi testado.
 
