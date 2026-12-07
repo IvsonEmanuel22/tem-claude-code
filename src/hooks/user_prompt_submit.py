@@ -1,4 +1,5 @@
-"""UserPromptSubmit hook: when the context crossed a warning threshold, add ONE short line
+"""UserPromptSubmit hook. First, hold a message that would resume a big conversation after a long
+pause (cold.py). Otherwise, when the context crossed a warning threshold, add ONE short line
 to the model's context so it can recommend /compact or /clear at the end of its answer
 (semi-automatic model, D-027). The model knows the topic; the hook knows the size.
 
@@ -10,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from tem import config, hookio, telemetry  # noqa: E402
+from tem import cold, config, hookio, telemetry  # noqa: E402
 
 LINE = ("[TEM] context ~{ctx}k (limit {lim}k). For THIS answer only: end with ONE line, one command in backticks and why: "
         "`/clear` (done or new topic) or `/compact <keep/drop>` (continuing). "
@@ -20,6 +21,10 @@ LINE = ("[TEM] context ~{ctx}k (limit {lim}k). For THIS answer only: end with ON
 def main() -> None:
     event = hookio.read_event()
     cfg = config.load(event.get("cwd") or os.getcwd())
+    held = cold.check(event, cfg)
+    if held:
+        hookio.emit({"decision": "block", "reason": held})
+        return
     if not config.is_active(cfg, "user_prompt_submit") or "context" in config.disabled_modules(cfg):
         return
     session_id = event.get("session_id")

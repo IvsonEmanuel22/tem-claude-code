@@ -8,6 +8,8 @@ export type Snapshot = {
   lastRequestAt?: number
   missCauses: string[]
   recommendation?: string
+  /** Quando a nota automática (STATE-auto.md) foi gravada. */
+  noteSavedAt?: number
   /** As últimas respostas: true = trabalho pesado (edição, muitas ferramentas, texto longo). */
   turns?: boolean[]
 }

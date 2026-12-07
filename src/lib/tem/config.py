@@ -7,7 +7,8 @@ from pathlib import Path
 from . import paths
 
 V1_MODULES = ("files", "commands", "delegation", "context", "docs")
-HOOKS = ("session_start", "pre_compact", "stop_telemetry", "user_prompt_submit")
+HOOKS = ("session_start", "pre_compact", "stop_telemetry", "user_prompt_submit",
+         "auto_note", "cold_guard", "subagent_model")
 
 
 def _read_json(path: Path) -> dict:

@@ -3,7 +3,7 @@
     python tem.py status
     python tem.py on | off
     python tem.py module <files|commands|delegation|context|docs> on|off
-    python tem.py hook <session_start|pre_compact|stop_telemetry|user_prompt_submit> on|off
+    python tem.py hook <session_start|pre_compact|stop_telemetry|user_prompt_submit|auto_note|cold_guard|subagent_model> on|off
     python tem.py report-mode silent|threshold|always
     python tem.py report [--days N] [--session ID]
     python tem.py install --dry-run [--output FILE]
@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from tem import audit, config, installer, paths, redact, usage  # noqa: E402
+from tem import audit, config, installer, paths, redact, usage, subagent  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -98,6 +98,13 @@ def cmd_report_mode(args) -> int:
 
 # ---------------------------------------------------------------- status / doctor
 
+def _swaps() -> int:
+    try:
+        return len(subagent.log_path().read_text(encoding="utf-8").splitlines())
+    except OSError:
+        return 0
+
+
 def cmd_status(args) -> int:
     cfg = config.load(str(Path.cwd()))
     try:
@@ -114,6 +121,7 @@ def cmd_status(args) -> int:
         f"Relatório: {cfg.get('report_mode')}  | avisos de contexto: {cfg.get('context_warn_tokens')} tokens",
         f"Skill instalada: {'sim' if paths.installed_skill_dir().exists() else 'não'} ({paths.installed_skill_dir()})",
         f"Hooks no settings.json: {hooks_installed} de {len(installer.HOOK_SPECS)}",
+        f"Subagentes enviados a modelo mais barato: {_swaps()}",
         f"Métricas: {len(metrics)} arquivo(s) em {paths.tem_home() / 'metrics'}",
     ]))
     return 0

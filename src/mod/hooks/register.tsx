@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import {
-  barColor, copyLabel, friendlyModel, isHeavyTurn, LIMITS, memoryText, parseRecommendation, pickAlert, redEvent, rounded, severity,
+  barColor, copyLabel, friendlyModel, isHeavyTurn, LIMITS, memoryText, noteAge, parseRecommendation, pickAlert, redEvent, rounded, severity,
   statusText,
 } from './rules'
 import type { Alert, Level } from './rules'
@@ -10,7 +10,7 @@ import type { Snapshot } from '../types'
 
 const PANE = 'tem'
 const EMPTY: Snapshot = { model: '?', modelId: '?', missCauses: [] }
-const snapshot = atom({ plugin: 'tem-indicador', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-4' })
+const snapshot = atom({ plugin: 'tem-indicador', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-5' })
 const clock = atom({ plugin: 'tem-indicador', key: 'now' } as const, 0, { shape: 'now-1' })
 const details = atom({ plugin: 'tem-indicador', key: 'details' } as const, false, { shape: 'details-1' })
 // Faixa: gravidade com que foi fechada (0 = não fechada) e se o cartão está aberto.
@@ -30,6 +30,21 @@ const ICONS = {
   plan: icon('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.500"/>'),
 }
 
+/** Quando a nota automática do projeto foi gravada; undefined se não existe. */
+async function noteSavedAt($: any): Promise<number | undefined> {
+  let dir = 'docs/tem'
+  try {
+    dir = JSON.parse(await $.fs.read('.claude/tem.json')).docs_dir || dir
+  } catch {
+    // Sem ajuste por projeto: pasta padrão.
+  }
+  try {
+    return (await $.fs.stat(`${dir}/STATE-auto.md`)).mtimeMs
+  } catch {
+    return undefined
+  }
+}
+
 /** Lê os números do app e redesenha. Não chama o modelo: custo zero de tokens. */
 async function refresh($: any) {
   const u = await $.session.usage()
@@ -40,6 +55,7 @@ async function refresh($: any) {
   const cache = u.promptCache
   const expiresAt: number | undefined = cache?.expiresAt
   const ttlMs = cache?.ttl === '5m' ? 5 * 60_000 : 60 * 60_000
+  const savedAt = await noteSavedAt($)
 
   await update($, snapshot, (old: Snapshot) => ({
     model,
@@ -51,6 +67,7 @@ async function refresh($: any) {
     lastRequestAt: expiresAt === undefined ? old.lastRequestAt : expiresAt - ttlMs,
     missCauses: cache?.lastMissCauses ?? [],
     turns: old.turns,
+    noteSavedAt: savedAt,
     // Uma recomendação deixa de valer quando o contexto volta a ficar pequeno.
     recommendation: (u.context?.tokens ?? 0) >= LIMITS.compactTokens ? old.recommendation : undefined,
   }))
@@ -318,6 +335,10 @@ export const register: Register = on => {
             {meter('Semana', s.weekPercent, `${Math.round(s.weekPercent ?? 0)}%`)}
           </Box>
         </Box>
+
+        {noteAge(s, now) !== undefined && (
+          <Text size="footnote" color="subtle">Nota de onde você parou salva {noteAge(s, now)}</Text>
+        )}
 
         <Box flexDirection="column">
           <Box flexDirection="row">

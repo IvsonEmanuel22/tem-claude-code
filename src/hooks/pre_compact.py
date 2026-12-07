@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from tem import compact, config, hookio, telemetry  # noqa: E402
+from tem import compact, config, hookio, note, telemetry  # noqa: E402
 
 
 def main() -> None:
@@ -21,6 +21,10 @@ def main() -> None:
         state = telemetry.load_state(sid)
         state["context_tokens"], state["model_warned"] = 0, []
         telemetry.save_state(sid, state)
+    try:
+        note.write(event, cfg, force=True)
+    except Exception:
+        pass
     if not config.is_active(cfg, "pre_compact") or not path:
         return
     text = compact.build_instructions(Path(path), cwd, cfg, event.get("custom_instructions") or "")

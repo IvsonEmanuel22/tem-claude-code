@@ -1,14 +1,14 @@
 # TEM · Token Efficiency Manager
 
 ![status](https://img.shields.io/badge/status-beta-orange)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v0.1.0--beta-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.0--beta-blue)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![plataforma](https://img.shields.io/badge/testado%20em-Windows-lightgrey)
 
 **Um assistente de hábitos para a cota do seu Claude Pro/Max durar mais no Claude Code: ele mostra o que está custando agora e diz o que fazer.**
 
-Ele só recomenda. Nunca executa `/clear`, `/compact` nem `/model` por você. [English summary ↓](#english)
+Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o modelo da sua conversa. Duas coisas ele faz sozinho, e dá para desligar: **segura uma mensagem** na volta de uma pausa cara e manda **subagentes de busca simples** a um modelo mais barato. [English summary ↓](#english)
 
 > Projeto independente, feito por um usuário. **Não é oficial nem endossado pela Anthropic.**
 
@@ -50,16 +50,25 @@ Clicando em **ver mais**, a faixa explica o porquê:
 
 Todos os estados: [tema claro](docs/images/previa-claro.png) · [tema escuro](docs/images/previa-escuro.png).
 
-### 3. Hooks em Python
+### 3. Três proteções automáticas
+
+- **Nota de onde você parou:** `docs/tem/STATE-auto.md` no projeto, feita por script, sem gastar tokens. Traz o próximo passo que você escreveu, os últimos pedidos, arquivos alterados, commits e decisões. Depois do `/clear`, o Claude é avisado de onde ela está: peça "continue de onde paramos".
+- **Proteção de pausa cara:** se você volta depois de 55 minutos ou mais a uma conversa com 150 mil tokens ou mais, a mensagem é segurada uma vez, sem gastar tokens, com as opções. Reenviar a mesma mensagem passa.
+- **Subagentes mais baratos:** buscas e leituras simples feitas por subagentes vão para Haiku ou Sonnet, com um aviso de uma linha. Não mexe se um modelo foi pedido, se o agente é seu, se `CLAUDE_CODE_SUBAGENT_MODEL` está definido, nem sobe de modelo. A escolha é por palavras-chave: pode errar, e a qualidade no modelo menor não foi medida.
+
+### 4. Hooks em Python
 
 | Hook | O que faz | Custo de contexto |
 |---|---|---|
 | `SessionStart` | Entrega ao Claude um contrato curto: economizar sem cortar raciocínio, testes ou segurança | ~200 tokens por sessão |
 | `UserPromptSubmit` | Ao passar de 250 mil e de 450 mil tokens, pede ao Claude que termine a resposta recomendando `/clear` ou `/compact <o que manter>` | uma linha, uma vez por limite |
 | `PreCompact` | Orienta o resumo do `/compact` (o foco que você digitar vem primeiro) | instruções curtas |
-| `Stop` | Grava no seu computador os números de uso de cada resposta | zero |
+| `Stop` | Grava no seu computador os números de uso de cada resposta e atualiza a nota | zero |
+| `UserPromptSubmit` | Segura a mensagem na volta de uma pausa cara | zero |
+| `SessionEnd` | Atualiza a nota antes de um `/clear` | zero |
+| `PreToolUse` | Escolhe um modelo mais barato para subagentes simples | zero |
 
-### 4. Skill `/tem`
+### 5. Skill `/tem`
 
 - `/tem setup` audita sua configuração (modelo padrão, modelo dos subagentes, servidores MCP sem uso, tamanho do `CLAUDE.md`, compact automático) e propõe mudanças, uma de cada vez. **Quem aplica é você.**
 - Em tarefas grandes, o Claude pode ler módulos curtos de boas práticas (arquivos, comandos, delegação, contexto, notas do projeto), no máximo dois por vez.
@@ -89,7 +98,7 @@ O TEM não comprime texto nem reescreve o histórico. Ele lembra você, na hora 
 
 ### Estado do beta
 
-Os testes automatizados passam no Windows e o instalador foi testado em uma pasta descartável. Ainda **não foram validados no uso real**: o desenho da faixa e do painel dentro do app, o botão de copiar, `/tem setup` ao vivo e o foco do `/compact` no `PreCompact`. É exatamente aí que o seu teste ajuda.
+Os testes automatizados passam no Windows e o instalador foi testado em uma pasta descartável. Ainda **não foram validados no uso real**: o desenho da faixa e do painel dentro do app, o botão de copiar, a mensagem segurada na tela do app, a nota num `/clear` de verdade, `/tem setup` ao vivo, o foco do `/compact` no `PreCompact` e a instalação no `~/.claude` de uso diário. É exatamente aí que o seu teste ajuda.
 
 ## Instalação
 
@@ -141,17 +150,18 @@ Remove os hooks, o indicador e a skill. Suas métricas e os backups ficam; para 
 
 - Cria `~/.claude/skills/tem/` (cópia de `src/`).
 - Cria `~/.claude/tem/` (configuração do TEM, métricas, estado e backups).
-- Em `~/.claude/settings.json`, **depois de fazer backup**: adiciona 4 hooks e a pasta do indicador em `env.CLAUDE_CODE_PLUGIN_DIRS`. O resto do arquivo é preservado.
-- Se o módulo de notas for usado numa tarefa longa, o Claude pode criar `docs/tem/` dentro do projeto.
+- Em `~/.claude/settings.json`, **depois de fazer backup**: adiciona 6 hooks e a pasta do indicador em `env.CLAUDE_CODE_PLUGIN_DIRS`. O resto do arquivo é preservado.
+- **Em cada projeto onde você usa o Claude Code**, cria `docs/tem/` com a nota automática e um `.gitignore` que a mantém fora dos commits (se a pasta já tiver um `.gitignore`, acrescenta uma linha). Não grava na sua pasta de usuário. Em tarefas longas, o Claude também pode guardar notas ali.
 
 ### O que ele nunca altera sozinho
 
-Modelo, permissões, servidores MCP, `CLAUDE.md`, outros plugins, skills e hooks. A única forma de mudar o modelo padrão ou o dos subagentes pelo TEM é você rodar `tem.py apply`, num terminal, e confirmar.
+O modelo da sua conversa e o modelo padrão, permissões, servidores MCP, `CLAUDE.md`, outros plugins, skills e hooks. A troca automática vale só para cada chamada de subagente simples. A única forma de mudar o modelo padrão ou o dos subagentes pelo TEM é você rodar `tem.py apply`, num terminal, e confirmar.
 
 ### Privacidade
 
 - **Tudo local. O TEM não faz nenhuma chamada de rede** e não envia dados a ninguém.
 - As métricas guardam números de uso, nomes de ferramentas, identificador da sessão e o nome da pasta do projeto, **não** o texto das conversas.
+- **A nota automática copia trechos dos seus pedidos** para dentro do projeto. Formatos comuns de chaves e senhas são mascarados e arquivos com cara de segredo são omitidos, mas **nenhum filtro pega tudo** (uma senha solta numa frase pode passar). Não escreva segredos nas mensagens, ou desligue: `hook auto_note off`.
 - `/tem setup` lê a sua configuração e conta chamadas de MCP nos históricos locais. O que ele mostra na conversa vai para o Claude como qualquer outra saída de comando.
 
 ## Uso
@@ -193,7 +203,23 @@ Exemplos de alertas:
 
 **Ele vai limpar minha conversa sozinho?** Não. Ele só recomenda.
 
-**`/clear` apaga meu trabalho?** Não apaga arquivos. Mas a conversa recomeça sem lembrar do que foi dito: antes, garanta que decisões e próximos passos importantes estejam em algum arquivo. A nota automática ainda não existe (veja o roadmap).
+**`/clear` apaga meu trabalho?** Não apaga arquivos. Mas a conversa recomeça sem lembrar do que foi dito: antes, garanta que decisões e próximos passos importantes estejam em algum arquivo. A nota automática ajuda, mas é um resumo mecânico e pode estar incompleta.
+
+**O que a proteção de pausa faz?** Se a última resposta foi há 55 minutos ou mais e a conversa tem 150 mil tokens ou mais, ela segura a sua mensagem uma vez e explica: continuar relê a conversa inteira. Para continuar, envie a mesma mensagem de novo; para começar leve, use `/clear`. Comandos com `/` e avisos automáticos não são segurados. Se você roda `claude -p --resume` em scripts, desligue-a, porque não há quem reenvie.
+
+**Posso desligar cada recurso?** Sim, num terminal fora do Claude Code, com `python src/scripts/tem.py hook <nome> off` (e `on` para religar):
+
+| Nome | O que desliga |
+|---|---|
+| `auto_note` | Nota de onde você parou |
+| `cold_guard` | Proteção de pausa cara |
+| `subagent_model` | Troca de modelo dos subagentes |
+| `user_prompt_submit` | Recomendação em conversas grandes |
+| `pre_compact` | Foco no resumo do `/compact` |
+| `session_start` | Contrato curto no início da sessão |
+| `stop_telemetry` | Métricas locais |
+
+`/tem off` pausa todos os hooks (as métricas continuam, para comparação). O indicador só sai com a desinstalação.
 
 **Quanto eu vou economizar?** Não sabemos. Veja [Por que funciona](#por-que-funciona).
 
@@ -205,13 +231,11 @@ Exemplos de alertas:
 
 ## Roadmap
 
-Entrega 2, em desenvolvimento e **ainda não incluída** nesta versão:
-
-- Nota automática com objetivo, feito e próximos passos, para o `/clear` não perder o fio.
-- Proteção na volta de uma pausa longa.
-- Subagentes em modelos mais baratos.
-
-Depois: validação no macOS e no Linux e medição do efeito no uso real.
+- [x] **v0.1:** indicador, alertas, hooks e `/tem setup`.
+- [x] **v0.2:** nota automática, proteção de pausa cara e subagentes mais baratos.
+- [ ] Validar tudo no uso real, com os relatos de quem testar.
+- [ ] Validar no macOS e no Linux.
+- [ ] Medir o efeito no uso real.
 
 ## Contribuir
 
@@ -235,7 +259,7 @@ claude plugin test src/mod
 
 ## English
 
-**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (a status line, an alert band above the prompt and an on-demand panel in the desktop app's Code tab), adds a few small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It only recommends: it never runs `/clear`, `/compact` or `/model` for you. Everything stays on your machine, with no network calls.
+**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (a status line, an alert band above the prompt and an on-demand panel in the desktop app's Code tab), adds small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It never runs `/clear`, `/compact` or `/model` for you. Three things are automatic and can be turned off: a local "where you stopped" note (it copies excerpts of your requests into `docs/tem/` in each project, git-ignored), holding one message when you resume a large conversation after a long pause, and routing simple search subagents to a cheaper model. Everything stays on your machine, with no network calls.
 
 **The interface is in Brazilian Portuguese.** No savings percentage is promised: the project's own A/B tests did not prove savings. Tested on Windows only.
 

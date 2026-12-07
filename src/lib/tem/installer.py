@@ -25,7 +25,9 @@ HOOK_SPECS = (
     ("SessionStart", "startup|clear|compact", "session_start.py", 10),
     ("PreCompact", "manual|auto", "pre_compact.py", 15),
     ("Stop", None, "stop_telemetry.py", 15),
-    ("UserPromptSubmit", None, "user_prompt_submit.py", 10),
+    ("UserPromptSubmit", None, "user_prompt_submit.py", 20),
+    ("SessionEnd", "clear", "session_end.py", 20),
+    ("PreToolUse", "Agent|Task", "subagent_model.py", 10),
 )
 
 

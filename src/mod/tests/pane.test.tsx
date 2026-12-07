@@ -71,6 +71,7 @@ test('vermelho: um toast por evento, faixa com botões, e o painel não abre soz
   expect((await ui.find({ type: 'Text', text: /expirou/ }))?.text).toBe('A memória rápida expirou')
   expect(await ui.find({ type: 'Button', text: /Copiar/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /decisões/ })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: /anotado/ })).toBe(undefined)
   await ui.press({ key: 'more' })
   expect(await ui.find({ type: 'Text', text: /decisões/ })).toBeDefined()
   await ui.press({ key: 'close' })
@@ -146,4 +147,17 @@ test('"Abrir painel" e /tem-painel reabrem; se não der, a mensagem diz o que fa
   expect(calls).toEqual(['close', 'open+focus', 'open+focus'])
   expect(toasts.at(-1)).toBe('Não consegui abrir o painel; abra pelo /tem-painel.')
   expect((await run()).text?.startsWith('Não consegui abrir o painel (no surface)')).toBe(true)
+})
+
+test('com nota gravada, o painel diz há quanto tempo e o cartão da pausa a cita', async ($, on) => {
+  const seen = { toasts: 0, opens: 0 }
+  on('fs.stat', () => ({ value: { kind: 'file', size: 10, mtimeMs: -3 * 60_000, isLink: false, version: 1 } }))
+  stand(on, () => ({ ...COLD, promptCache: { isWarm: false, expiresAt: -60_000, ttl: '5m' } }), seen)
+  await $.session.start(start)
+  const ui = await $.ui.mount({
+    plugin: 'tem-indicador', component: 'Pane', requestId: 'tem', surface: 'desktop',
+    props: { title: 'TEM', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
+  })
+  expect((await ui.find({ type: 'Text', text: /Nota de onde/ }))?.text).toBe('Nota de onde você parou salva há 3 min')
+  expect((await ui.find({ type: 'Text', text: /anotado/ }))?.text).toMatch(/anotado há 3 min/)
 })

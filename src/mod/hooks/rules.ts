@@ -111,6 +111,22 @@ export function memoryText(s: Snapshot, now: number): string {
   return `expirada há ${duration(Math.floor((now - s.expiresAt) / 60_000))}`
 }
 
+/** "há 3 min", ou undefined quando não há nota. */
+export const noteAge = (s: Snapshot, now: number): string | undefined =>
+  s.noteSavedAt === undefined ? undefined : `há ${duration(Math.max(0, Math.floor((now - s.noteSavedAt) / 60_000)))}`
+
+/** Folga entre a última resposta e a nota (o Stop grava no máximo a cada 3 min). */
+const NOTE_SLACK_MS = 10 * 60_000
+
+/** A frase da pausa: só cita a nota quando ela é desta parte da conversa. */
+function coldWhy(s: Snapshot, now: number): string {
+  const base = 'Continuar assim relê a conversa inteira e gasta muito mais.'
+  const isFresh = s.noteSavedAt !== undefined && s.noteSavedAt >= (s.lastRequestAt ?? 0) - NOTE_SLACK_MS
+  return isFresh
+    ? `${base} Onde você parou foi anotado ${noteAge(s, now)}: depois do /clear, peça "continue de onde paramos".`
+    : `${base} Arquivos e decisões já gravados continuam lá; antes de limpar, anote o que faltar.`
+}
+
 /** Só um alerta por vez: o primeiro que valer, do mais caro ao menos caro. */
 export function pickAlert(s: Snapshot, now: number): Alert | undefined {
   const tokens = s.tokens ?? 0
@@ -124,7 +140,7 @@ export function pickAlert(s: Snapshot, now: number): Alert | undefined {
       headline: 'Limpe antes de continuar',
       title: isCold ? 'A memória rápida expirou' : 'A memória rápida está acabando',
       short: 'continuar relê tudo e gasta muito mais',
-      why: 'Continuar assim relê a conversa inteira e gasta muito mais. Seus arquivos e decisões ficam salvos; a conversa recomeça leve.',
+      why: coldWhy(s, now),
       command: '/clear',
     }
   }

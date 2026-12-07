@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from tem import config, hookio, telemetry, usage  # noqa: E402
+from tem import config, hookio, note, telemetry, usage  # noqa: E402
 
 
 def main() -> None:
@@ -15,6 +15,10 @@ def main() -> None:
     cwd = event.get("cwd") or os.getcwd()
     cfg = config.load(cwd)
     path = event.get("transcript_path")
+    try:  # the automatic note never gets in the way of the telemetry
+        note.write(event, cfg)
+    except Exception:
+        pass
     # Telemetry keeps running while the system is paused (`tem.py off`), so on/off
     # periods can be compared in real use. TEM_OFF=1 or the hook toggle stop it entirely.
     enabled = bool(cfg.get("enabled", True))

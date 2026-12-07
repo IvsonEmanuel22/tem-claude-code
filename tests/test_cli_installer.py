@@ -84,7 +84,9 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(env.pop("CLAUDE_CODE_PLUGIN_DIRS").endswith("skills/tem/mod"))
         self.assertEqual(env, EXISTING["env"])
         self.assertEqual(len(s["hooks"]["Stop"]), 2)  # other tool's hook kept
-        self.assertEqual(s["hooks"]["PreToolUse"], EXISTING["hooks"]["PreToolUse"])
+        self.assertEqual(s["hooks"]["PreToolUse"][:-1], EXISTING["hooks"]["PreToolUse"])
+        self.assertEqual(s["hooks"]["PreToolUse"][-1]["matcher"], "Agent|Task")
+        self.assertEqual(s["hooks"]["SessionEnd"][0]["matcher"], "clear")
         self.assertEqual(len(s["hooks"]["SessionStart"]), 1)
         self.assertTrue((self.h.claude / "skills" / "tem" / "SKILL.md").exists())
         self.assertTrue(list((self.h.claude / "tem" / "backups").glob("settings.json.*.bak")))

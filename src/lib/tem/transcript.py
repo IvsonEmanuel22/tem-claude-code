@@ -1,8 +1,14 @@
-"""Read Claude Code transcripts (JSONL). Only metadata is used: usage, model,
-tool names and inputs, error flags. Message text is never copied out."""
+"""Read Claude Code transcripts (JSONL). Telemetry uses only metadata: usage, model,
+tool names and inputs, error flags. Only the automatic note (note.py) copies the user's
+own requests, redacted and truncated, into the project."""
 
 import json
+from datetime import datetime
 from pathlib import Path
+
+# "User" records that nobody typed: notifications from the app, other sessions and hooks.
+AUTOMATIC = ("<", "[Request interrupted", "[Cross-session", "Another Claude session sent", "Stop hook feedback:",
+             "Caveat:")
 
 
 def read_from(path: Path, offset: int = 0) -> tuple[list, int]:
@@ -32,6 +38,37 @@ def read_from(path: Path, offset: int = 0) -> tuple[list, int]:
         if isinstance(obj, dict):
             records.append(obj)
     return records, offset + end + 1
+
+
+def read_tail(path: Path, max_bytes: int = 4_000_000) -> list:
+    """Records in the last `max_bytes` of the file (the partial first line is dropped)."""
+    if not path.is_file():  # also covers an empty path, which is the current folder
+        return []
+    records, _ = read_from(path, max(0, path.stat().st_size - max_bytes))
+    return records
+
+
+def last_request(path: Path) -> dict | None:
+    """Model, time (epoch seconds) and context size of the latest main-thread answer.
+    None when there is none, or when a compaction happened after it (the size is stale)."""
+    for rec in reversed(read_tail(path)):
+        if rec.get("type") == "system" and rec.get("subtype") == "compact_boundary":
+            return None
+        if rec.get("type") != "assistant" or rec.get("isSidechain"):
+            continue
+        usage = message(rec).get("usage")
+        if not isinstance(usage, dict):
+            continue
+        tokens = sum(int(usage.get(k) or 0) for k in
+                     ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"))
+        if not tokens:
+            continue
+        try:
+            at = datetime.fromisoformat(str(rec.get("timestamp")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return None
+        return {"model": str(message(rec).get("model") or ""), "at": at, "tokens": tokens}
+    return None
 
 
 def message(rec: dict) -> dict:
