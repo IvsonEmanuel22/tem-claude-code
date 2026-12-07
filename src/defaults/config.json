@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "modules": {"files": true, "commands": true, "delegation": true, "context": true, "docs": true},
+  "hooks": {"session_start": true, "pre_compact": true, "stop_telemetry": true, "user_prompt_submit": true},
+  "report_mode": "silent",
+  "telemetry_when_off": true,
+  "report_threshold_tokens": 2000000,
+  "context_warn_tokens": [250000, 450000],
+  "docs_dir": "docs/tem",
+  "precompact_max_chars": 1500
+}

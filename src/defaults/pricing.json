@@ -1,0 +1,36 @@
+{
+  "source": "Anthropic model table (cached 2026-11-03). USD per million tokens. Cache writes use the standard multipliers (5m = 1.25x input, 1h = 2x input).",
+  "note": "Plano Pro: valores servem so como 'equivalente de API' para comparar. haiku-5-5 cache_read e uma suposicao (0.1x input).",
+  "default_cache_ttl": "1h",
+  "default_cache_ttl_note": "TTL usado quando o usage nao divide a escrita de cache por TTL; o Claude Code grava cache de 1h (D-020 item 10).",
+  "models": {
+    "claude-opus-5-5": {
+      "input": 4.0,
+      "output": 20.0,
+      "cache_read": 0.2,
+      "cache_write_5m": 5.0,
+      "cache_write_1h": 8.0
+    },
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_read": 0.1,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4.0
+    },
+    "claude-haiku-5-5": {
+      "input": 0.1,
+      "output": 0.5,
+      "cache_read": 0.01,
+      "cache_write_5m": 0.125,
+      "cache_write_1h": 0.2
+    },
+    "claude-fable-5-2": {
+      "input": 8.0,
+      "output": 40.0,
+      "cache_read": 0.2,
+      "cache_write_5m": 10.0,
+      "cache_write_1h": 16.0
+    }
+  }
+}
