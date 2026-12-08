@@ -1,7 +1,7 @@
 // Desenhos da faixa em SVG (texto puro: sem `$`, sem relógio).
 // Animações só com transform e opacity, em CSS dentro do próprio SVG; nada de JS em loop.
 // "Reduzir movimento" do sistema e `/tem faixa animacoes off` desligam todas.
-import { ART, SMALL } from './art'
+import { ART, ART_SIDE, SMALL, SMALL_SIDE } from './art'
 import type { Pose, StatusIcon, Tone } from './rules'
 import { poseArt } from './rules'
 
@@ -47,12 +47,11 @@ export function snakeSvg(o: SnakeOptions): string {
   let images: string
   let puffs: number[][]
   if (o.small === true) {
-    images = `<image href="data:image/png;base64,${SMALL}" width="828" height="828"/>`
+    images = `<g transform="scale(${(828 / SMALL_SIDE).toFixed(4)})">${SMALL}</g>`
     puffs = o.pose === 'alert' ? [[116, 104, 60], [44, 140, 50], [200, 60, 54]] : [[116, 104, 48], [44, 140, 40], [200, 60, 44]]
   } else {
-    // Três resoluções; o próprio SVG escolhe pela densidade da tela (100% / 150% / 200%+).
-    const [x1, x15, x3] = ART[art] ?? ART.calm!
-    images = [x1, x15, x3].map((b, i) => `<image class="r${i + 1}" href="data:image/png;base64,${b}" width="828" height="828"/>`).join('')
+    // Vetor puro (o app recusa <image> e data: em SVG de mod): nítida em qualquer densidade de tela.
+    images = `<g transform="scale(${(828 / ART_SIDE).toFixed(4)})">${ART[art] ?? ART.calm!}</g>`
     // Fumaça sai do fornilho do cachimbo de cada figura (quadrado de 828).
     const [px, py] = PIPE[art] ?? PIPE.calm!
     const r = o.pose === 'alert' ? 40 : 32
@@ -68,9 +67,6 @@ export function snakeSvg(o: SnakeOptions): string {
       '<path d="M680 118a38 38 0 1 1 52 35c-10 4-16 12-16 22v10" fill="none" stroke="#151515" stroke-width="22" stroke-linecap="round"/><circle cx="716" cy="226" r="14" fill="#151515"/></g>'
     : ''
   const css = [
-    '.r2,.r3{display:none}',
-    '@media (min-resolution:1.2dppx){.r1{display:none}.r2{display:inline}}',
-    '@media (min-resolution:1.75dppx){.r2{display:none}.r3{display:inline}}',
     '.puff,.dot,.spark{opacity:0;transform-box:fill-box;transform-origin:center}',
     '.ask{transform-box:fill-box;transform-origin:20% 100%}',
     '.b,.l,.t{transform-origin:50% 100%;transform-box:view-box}',

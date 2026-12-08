@@ -18,6 +18,6 @@ A figura da esquerda da folha 05 (continência) não é usada. `wait` (esperando
 
 ## Arquivos derivados
 
-- `detalhada-<pose>-{54,81,162}.png`: cada figura recortada, sem o fundo branco (borda sem halo), com a cor levemente igualada entre as figuras, num quadrado transparente e reduzida a 160 cores.
+- `detalhada-<pose>.png`: cada figura recortada, sem o fundo branco (borda sem halo), com a cor levemente igualada entre as figuras, num quadrado transparente de 400 px.
 - `pequena-80.png`: figura simples da faixa mínima e do toast. É a arte anterior, mantida por enquanto porque lê melhor em 26 px que um recorte da cabeça da arte nova.
-- `python assets/mascote/gerar_art.py` embute as figuras em `src/mod/hooks/art.ts`. Depois, `node preview/gerar_cobra.mjs` atualiza a prévia.
+- `gerar_art.py` vetoriza tudo (vtracer) e grava os `<path>` em `src/mod/hooks/art.ts`. O app recusa SVG de mod com `<image>` ou `data:`, então a faixa só desenha vetor puro. Depois, `node preview/gerar_cobra.mjs` atualiza a prévia.

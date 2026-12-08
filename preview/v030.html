@@ -324,7 +324,7 @@
   <div id="toasts"></div>
 
   <h2>7 · Mascote: a Cobra Fumando</h2>
-  <p class="note">Arte do projeto (gerada com IA a pedido do autor, licença MIT), em homenagem aos pracinhas da FEB e à expressão “a cobra vai fumar”. Cada pose abaixo é a <b>mesma SVG do mod</b> (gerada de <code>draw.ts</code> por <code>preview/gerar_cobra.mjs</code>), em 54 e 40 px, no tema claro e no escuro. Ela leva a figura em 1x / 1,5x / 3x (54, 81 e 162 px de origem) e escolhe pela densidade da tela. Pose sem arte cai na reserva: lendo, editando, subagentes e escrevendo → trabalhando → sentinela. A figura simples (mínima e toast) continua a antiga por enquanto: em 26 px ela lê melhor que um recorte da cabeça da arte nova.</p>
+  <p class="note">Arte do projeto (gerada com IA a pedido do autor, licença MIT), em homenagem aos pracinhas da FEB e à expressão “a cobra vai fumar”. Cada pose abaixo é a <b>mesma SVG do mod</b> (gerada de <code>draw.ts</code> por <code>preview/gerar_cobra.mjs</code>), em 54 e 40 px, no tema claro e no escuro. É vetor puro (só <code>&lt;path&gt;</code>): o app recusa SVG de mod com <code>&lt;image&gt;</code> ou <code>data:</code>. Pose sem arte cai na reserva: lendo, editando, subagentes e escrevendo → trabalhando → sentinela. A figura simples (mínima e toast) continua a antiga por enquanto: em 26 px ela lê melhor que um recorte da cabeça da arte nova.</p>
   <div class="mascots" id="mascots"></div>
 </main>
 
@@ -336,10 +336,10 @@ customElements.define('tem-cobra', class extends HTMLElement {
   connectedCallback() { this.render(); }
   render() {
     const m = document.getElementById('root'), moving = m.classList.contains('anim') && !m.classList.contains('reduced');
-    const small = this.hasAttribute('small'), set = small ? (moving ? 'small' : 'smallStill') : (moving ? 'anim' : 'still');
-    const n = this.getAttribute('size') || 54;
-    (this.shadowRoot || this.attachShadow({ mode: 'open' })).innerHTML =
-      COBRA[set][this.getAttribute('pose')].replace(/width="\d+" height="\d+"/, `width="${n}" height="${n}"`);
+    const small = this.hasAttribute('small'), pose = this.getAttribute('pose'), n = this.getAttribute('size') || 54;
+    let svg = COBRA[small ? 'small' : 'anim'][pose];
+    if (!moving) svg = svg.replace(/<style>[^]*?<\/style>/, COBRA[small ? 'smallStill' : 'still'][pose]);
+    (this.shadowRoot || this.attachShadow({ mode: 'open' })).innerHTML = svg.replace(/width="\d+" height="\d+"/, `width="${n}" height="${n}"`);
   }
 });
 const cobraRefresh = () => document.querySelectorAll('tem-cobra').forEach(e => e.render());
@@ -355,7 +355,7 @@ function cloud(cx, cy, r, cls) {
     <g stroke="none"><circle cx="${cx - r * .7}" cy="${cy + r * .25}" r="${r * .5}"/><circle cx="${cx + r * .65}" cy="${cy + r * .3}" r="${r * .56}"/></g></g>`;
 }
 const puffs = (list, group) => list.map(([x, y, r], i) => cloud(x, y, r, `p${i + 1} ${group}`)).join('');
-/* figura detalhada: a mesma SVG do mod (três resoluções dentro dela, fumaça, "?", pontos e faíscas por pose) */
+/* figura detalhada: a mesma SVG do mod (vetor puro, fumaça, "?", pontos e faíscas por pose) */
 function cobraDet(state, size = 54) {
   return `<span class="cobra cobra-full det" data-state="${state}" style="width:${size}px;height:${size}px" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}"><tem-cobra pose="${state}" size="${size}"></tem-cobra></span>`;
 }

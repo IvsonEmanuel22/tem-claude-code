@@ -15,12 +15,14 @@ try {
   }
   const { snakeSvg } = await import(pathToFileURL(join(tmp, 'draw.ts')).href)
   const poses = ['calm', 'work', 'wait', 'alert', 'read', 'edit', 'agent', 'think', 'done']
+  // A versão parada só muda o <style>: guarda o SVG animado inteiro e, da parada, só o estilo.
+  const style = svg => svg.match(/<style>[^]*?<\/style>/)[0]
   const out = { anim: {}, still: {}, small: {}, smallStill: {} }
   for (const pose of poses) {
     out.anim[pose] = snakeSvg({ pose, size: 54, animate: true })
-    out.still[pose] = snakeSvg({ pose, size: 54, animate: false })
+    out.still[pose] = style(snakeSvg({ pose, size: 54, animate: false }))
     out.small[pose] = snakeSvg({ pose, size: 26, animate: true, small: true })
-    out.smallStill[pose] = snakeSvg({ pose, size: 26, animate: false, small: true })
+    out.smallStill[pose] = style(snakeSvg({ pose, size: 26, animate: false, small: true }))
   }
   const js = '// Gerado por preview/gerar_cobra.mjs a partir de src/mod/hooks/draw.ts: não edite à mão.\n' +
     `window.COBRA = ${JSON.stringify(out)};\n`

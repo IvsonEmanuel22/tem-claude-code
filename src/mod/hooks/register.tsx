@@ -12,6 +12,8 @@ import type { BandSize, Doing, Facts, Feedback, Prefs, Previous, Snapshot } from
 
 
 const EMPTY: Snapshot = { model: '?', modelId: '?', missCauses: [] }
+/** Medidor sem número: o app só entrega cache e limites depois de uma resposta nesta sessão do app. */
+const NO_DATA = 'sem dados ainda; aparece depois da próxima resposta do Claude.'
 const snapshot = atom({ plugin: 'tem-indicador', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-6' })
 const clock = atom({ plugin: 'tem-indicador', key: 'now' } as const, 0, { shape: 'now-1' })
 const size = atom({ plugin: 'tem-indicador', key: 'size' } as const, 'normal' as BandSize, { shape: 'size-1' })
@@ -281,7 +283,7 @@ export const register: Register = on => {
     const sizeButtons = (
       <Box flexDirection="row" gap="xs" alignItems="center">
         <Button key="expand" plain dimColor label={view === 'max' ? '▴' : '▾'} onPress={() => void setSize($, view === 'max' ? 'normal' : 'max')} />
-        <Button key="size" plain dimColor label={view === 'min' ? '+' : '–'} onPress={() => void setSize($, view === 'min' ? 'normal' : 'min')} />
+        <Button key="size" plain dimColor label={view === 'min' ? '+' : '−'} onPress={() => void setSize($, view === 'min' ? 'normal' : 'min')} />
       </Box>
     )
     const phraseText = (lines?: number) => (
@@ -321,7 +323,7 @@ export const register: Register = on => {
       return (
         <Box key={`m-${k}`} flexDirection="row" alignItems="center" gap="xs" paddingX="xs" hover={{ scope: `m-${k}`, backgroundColor: '#8a877f24' }}>
           {pct === undefined ? undefined : pic(ringSvg(pct, t, anim, prev[k]), 14, 14, '')}
-          <Text weight="bold" tabular color={numColor(t, hot(k))}>{value}</Text>
+          <Text weight="bold" tabular color={value === '?' ? 'subtle' : numColor(t, hot(k))} dimColor={value === '?' || undefined}>{value}</Text>
           {label !== '' && <Text color="subtle">{label}</Text>}
         </Box>
       )
@@ -329,16 +331,16 @@ export const register: Register = on => {
     const detailOf: Record<string, string> = {
       eff: `Eficiência ${eff.letter} (${eff.score}): o quanto a conversa está gastando bem a cota, não a qualidade das respostas.`,
       ctx: `Conversa: ${rounded(s.tokens)} de ${rounded(LIMITS.compactTokens)} (o ideal do TEM).`,
-      cache: cacheM === undefined ? 'Memória rápida (cache): sem dados ainda.'
+      cache: cacheM === undefined ? `Memória rápida (cache): ${NO_DATA}`
         : cacheM > 0 ? `Memória rápida: esfria às ${clockTime(s.expiresAt!)}, ${ttl === 5 ? '5 min' : '1h'} de duração; cada resposta renova.`
           : `Memória rápida: expirou às ${clockTime(s.expiresAt!)}; a próxima mensagem relê tudo a preço cheio.`,
-      h5: s.fiveHourPercent === undefined ? 'Últimas 5 horas: sem dados ainda.' : `Últimas 5 horas: ${Math.round(s.fiveHourPercent)}% usado${resetText(s.fiveHourResetsAt, now) ? ` · renova ${resetText(s.fiveHourResetsAt, now)}` : ''}.`,
-      wk: s.weekPercent === undefined ? 'Semana: sem dados ainda.' : `Semana: ${Math.round(s.weekPercent)}% usado${resetText(s.weekResetsAt, now) ? ` · renova ${resetText(s.weekResetsAt, now)}` : ''}.`,
+      h5: s.fiveHourPercent === undefined ? `Últimas 5 horas: ${NO_DATA}` : `Últimas 5 horas: ${Math.round(s.fiveHourPercent)}% usado${resetText(s.fiveHourResetsAt, now) ? ` · renova ${resetText(s.fiveHourResetsAt, now)}` : ''}.`,
+      wk: s.weekPercent === undefined ? `Semana: ${NO_DATA}` : `Semana: ${Math.round(s.weekPercent)}% usado${resetText(s.weekResetsAt, now) ? ` · renova ${resetText(s.weekResetsAt, now)}` : ''}.`,
       model: `Modelo atual: ${s.model}.`,
     }
     const chip = (key: string) => (
-      <Box key={key} paddingX="xs" borderStyle="round" borderColor={hot('model') ? TONE_COLOR[tone] : 'promptBorder'} hover={{ scope: 'm-model' }}>
-        <Text color={hot('model') ? TONE_COLOR[tone] : 'text'} wrap="truncate-end" maxLines={1}>{layout === 'full' ? s.model : s.model.split(' ')[0]}</Text>
+      <Box key={key} flexDirection="row" alignItems="center" flexShrink={0} paddingX="xs" backgroundColor="#8a877f22" hover={{ scope: 'm-model' }}>
+        <Text weight={hot('model') ? 'semibold' : undefined} color={hot('model') ? TONE_COLOR[tone] : 'subtle'} wrap="truncate-end" maxLines={1}>{layout === 'full' ? s.model : s.model.split(' ')[0]}</Text>
       </Box>
     )
     const chipUp = layout === 'stack' || layout === 'narrow'
@@ -349,10 +351,10 @@ export const register: Register = on => {
           <Text weight="bold" tabular>{eff.score}</Text>
           {meterLabel('eff', labelMode) !== '' && <Text color="subtle">{meterLabel('eff', labelMode)}</Text>}
         </Box>
-        {meter('ctx', ctxP === undefined ? undefined : Math.min(100, ctxP), ctxP === undefined ? '—' : `${ctxP}%`, contextTone(ctxP))}
-        {meter('cache', cacheM === undefined ? undefined : (cacheM / ttl) * 100, cacheM === undefined ? '—' : cacheM <= 0 ? 'expirou' : duration(cacheM), cacheTone(cacheM))}
-        {meter('h5', s.fiveHourPercent, s.fiveHourPercent === undefined ? '—' : `${Math.round(s.fiveHourPercent)}%`, limitTone(s.fiveHourPercent))}
-        {meter('wk', s.weekPercent, s.weekPercent === undefined ? '—' : `${Math.round(s.weekPercent)}%`, limitTone(s.weekPercent))}
+        {meter('ctx', ctxP === undefined ? undefined : Math.min(100, ctxP), ctxP === undefined ? '?' : `${ctxP}%`, contextTone(ctxP))}
+        {meter('cache', cacheM === undefined ? undefined : (cacheM / ttl) * 100, cacheM === undefined ? '?' : cacheM <= 0 ? 'expirou' : duration(cacheM), cacheTone(cacheM))}
+        {meter('h5', s.fiveHourPercent, s.fiveHourPercent === undefined ? '?' : `${Math.round(s.fiveHourPercent)}%`, limitTone(s.fiveHourPercent))}
+        {meter('wk', s.weekPercent, s.weekPercent === undefined ? '?' : `${Math.round(s.weekPercent)}%`, limitTone(s.weekPercent))}
         {!chipUp && chip('chip')}
       </Box>
     )
@@ -370,25 +372,24 @@ export const register: Register = on => {
     // ---------- andar 1
     const narrow = layout === 'narrow'
     const row1 = (
-      <Box key="row1" flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap" minWidth={0}>
-        {statusMark}
-        <Text weight="semibold">TEM</Text>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>{feedbackText ?? phraseText(narrow ? undefined : 2)}</Box>
-        {!narrow && feedbackText === undefined && action('use')}
+      <Box key="row1" flexDirection="row" alignItems="center" gap="sm" minWidth={0}>
+        <Box flexShrink={0} flexDirection="row" alignItems="center" gap="sm">{statusMark}<Text weight="semibold">TEM</Text></Box>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}>{feedbackText ?? phraseText(narrow ? 2 : 1)}</Box>
+        {!narrow && feedbackText === undefined && <Box flexShrink={0}>{action('use')}</Box>}
         {chipUp && chip('chip-top')}
       </Box>
     )
 
     const main = (
       <Box key="main" flexDirection="row" alignItems="center" gap="md" paddingX="md" paddingY="sm">
-        {snake(narrow ? 40 : 54)}
+        <Box flexShrink={0}>{snake(narrow ? 40 : 54)}</Box>
         <Box flexDirection="column" gap="xs" flexGrow={1} flexShrink={1} minWidth={0}>
           {row1}
           {narrow && feedbackText === undefined && command !== undefined && <Box flexDirection="row">{action('use')}</Box>}
           {meters}
           {reveal}
         </Box>
-        <Box alignSelf="center">{sizeButtons}</Box>
+        <Box alignSelf="center" flexShrink={0}>{sizeButtons}</Box>
       </Box>
     )
 
