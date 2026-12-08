@@ -17,7 +17,7 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
   <img src="docs/images/v030-aviso-escuro.png" alt="A faixa no vermelho, tema escuro: A cobra vai fumar! Cache expirou: a próxima mensagem relê 180 mil tokens, botão usar /clear" width="100%">
 </p>
 
-<sub>As imagens são da prévia do visual (HTML gerado a partir do mesmo desenho do mod), imitando o estilo do app; não são capturas de tela. A aparência final é a do app.</sub>
+<sub>As imagens são da prévia do visual (HTML gerado a partir do mesmo desenho do mod), imitando o estilo do app; não são capturas de tela, e mostram um desenho anterior: a posição dos botões, o modelo e a área expandida mudaram. A aparência final é a do app.</sub>
 
 ## O que ele faz
 
@@ -25,12 +25,12 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
 
 - **Uma faixa só, acima da caixa de mensagem**, sempre visível, em dois andares:
   - andar 1: a **Cobra Fumando**, o ícone de status (✓ tudo certo · ? esperando seu OK · ampulheta cache esfriando · seta para baixo eficiência caindo · girando enquanto trabalha), a frase do momento ("Lendo arquivos…", "Editando…", ou o aviso, com o número que importa em destaque) e o botão **usar /clear** (põe o comando na caixa de mensagem; você confere e envia com Enter; o TEM nunca executa nada sozinho);
-  - andar 2: **eficiência A–E** · anéis de **conversa** · **cache** (minutos que faltam) · **5h** · **semana** · o modelo. Passe o mouse num medidor para ver o que é e quando renova.
-- **Três tamanhos:** mínima (uma linha), normal e expandida (▾, com as explicações). O –/+ fica salvo entre sessões. `/tem-painel` abre a faixa já expandida.
-- **Responsiva:** se ajusta à largura da coluna do chat (tela dividida, painéis abertos, zoom): rótulos encurtam, o chip do modelo sobe, a frase quebra linha e, bem estreita, ela vira a mínima sozinha, ainda com a cor do alerta.
-- **Linha de status** com o resumo em texto, e **aviso rápido (toast)** só quando o alerta fica vermelho.
+  - andar 2: **eficiência A–E** · anéis de **conversa** · **cache** (minutos que faltam) · **5h** · **semana** · o modelo. O que cada medidor significa e quando renova está na faixa expandida.
+- **Três tamanhos:** mínima (uma linha), normal e expandida (▼, com as explicações), pelos ícones no canto superior direito. O tamanho mínimo ou normal fica salvo entre sessões. `/tem-painel` abre a faixa já expandida.
+- **Responsiva:** se ajusta à largura da coluna do chat (tela dividida, painéis abertos, zoom): rótulos encurtam, a frase quebra linha e, bem estreita, ela vira a mínima sozinha, ainda com a cor do alerta.
+- **Aviso rápido (toast)** só quando o alerta fica vermelho.
 - **Eficiência A–E** vem da mesma gravidade que escolhe o aviso. Ela **não avalia as respostas do Claude**: mostra o quanto a conversa está gastando bem a sua cota.
-- A cobra respira, solta fumaça e muda de pose com o que o Claude faz: lupa ao ler, máquina de escrever ao editar, caixa de munição com subagentes, lápis ao escrever a resposta, balão "?" esperando seu OK, boca aberta no vermelho. Tudo em CSS, sem gastar tokens. "Reduzir movimento" do sistema e `/tem faixa animacoes off` deixam ela parada.
+- A cobra solta fumaça e muda de pose com o que o Claude faz: lupa ao ler, máquina de escrever ao editar, caixa de munição com subagentes, lápis ao escrever a resposta, balão "?" esperando seu OK, boca aberta no vermelho. Tudo em CSS, sem gastar tokens. Com "reduzir movimento" do sistema (no Windows, animações desligadas) ou `/tem faixa animacoes off`, ela fica parada, com a fumaça desenhada.
 
 ### 2. Alertas (um por vez, do mais caro ao menos caro)
 
@@ -44,7 +44,7 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
 | 🟡 | 75% ou mais do limite semanal | Guardar o Opus para o difícil |
 | 🟡 | Opus em uso sem trabalho pesado recente | `/model sonnet` (agora, se a conversa é pequena; senão, na próxima) |
 
-Na faixa expandida (▾), o porquê do aviso, quando cada limite renova, os sinais que pesaram na eficiência e fatos da sessão (branch, duração, ferramentas usadas, nota de continuidade):
+Na faixa expandida (▼), o porquê do aviso, quando cada limite renova, os sinais que pesaram na eficiência e fatos da sessão (branch, duração, ferramentas usadas, nota de continuidade):
 
 <img src="docs/images/v030-expandida-claro.png" alt="Faixa expandida: O Sonnet basta aqui, quando cada limite renova e por que a eficiência está B" width="100%">
 
@@ -266,7 +266,7 @@ claude plugin test src/mod
 
 ## English
 
-**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (a status line and one responsive band above the prompt in the desktop app's Code tab, with the "Cobra Fumando" mascot, an A–E efficiency grade that rates quota use, not answer quality, and rings for context, cache, 5h and week; `/tem-painel` opens it expanded), adds small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It never runs `/clear`, `/compact` or `/model` for you: its "use /clear" button only puts the command in the message box for you to send. Three things are automatic and can be turned off: a local "where you stopped" note (it copies excerpts of your requests into `docs/tem/` in each project, git-ignored), holding one message when you resume a large conversation after a long pause, and routing simple search subagents to a cheaper model. Everything stays on your machine, with no network calls.
+**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (one responsive band above the prompt in the desktop app's Code tab, with the "Cobra Fumando" mascot, an A–E efficiency grade that rates quota use, not answer quality, and rings for context, cache, 5h and week; `/tem-painel` opens it expanded), adds small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It never runs `/clear`, `/compact` or `/model` for you: its "use /clear" button only puts the command in the message box for you to send. Three things are automatic and can be turned off: a local "where you stopped" note (it copies excerpts of your requests into `docs/tem/` in each project, git-ignored), holding one message when you resume a large conversation after a long pause, and routing simple search subagents to a cheaper model. Everything stays on your machine, with no network calls.
 
 **The interface is in Brazilian Portuguese.** No savings percentage is promised: the project's own A/B tests did not prove savings. Tested on Windows only.
 

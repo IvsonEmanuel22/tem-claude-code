@@ -1,5 +1,6 @@
 // Desenhos da faixa em SVG (texto puro: sem `$`, sem relógio).
-// Animações só com transform e opacity, em CSS dentro do próprio SVG; nada de JS em loop.
+// Animações só em laço (infinite): o app pode recriar a imagem quando o mouse se move, e uma
+// animação de "uma vez só" repetiria a cada vez, parecendo defeito.
 // "Reduzir movimento" do sistema e `/tem faixa animacoes off` desligam todas.
 import { ART, ART_SIDE, SMALL, SMALL_SIDE } from './art'
 import type { Pose, StatusIcon, Tone } from './rules'
@@ -42,20 +43,21 @@ const PIPE: Record<string, readonly [number, number]> = {
 export function snakeSvg(o: SnakeOptions): string {
   const art = poseArt(o.pose, o.has ?? hasArt)
   const busy = o.pose === 'work' || o.pose === 'edit' || o.pose === 'agent' || o.pose === 'think'
-  // Sem cachimbo (lupa), concluído (a arte já tem o anel de fumaça) e esperando: sem fumaça animada.
-  const smoke = o.pose === 'alert' ? 'dense' : busy ? 'busy' : o.pose === 'calm' ? 'calm' : 'none'
+  // Sem cachimbo (lupa) e concluído (a arte já tem o anel de fumaça): sem fumaça animada.
+  const smoke = o.pose === 'alert' ? 'dense' : busy ? 'busy' : o.pose === 'calm' || o.pose === 'wait' ? 'calm' : 'none'
   let images: string
   let puffs: number[][]
   if (o.small === true) {
     images = `<g transform="scale(${(828 / SMALL_SIDE).toFixed(4)})">${SMALL}</g>`
-    puffs = o.pose === 'alert' ? [[116, 104, 60], [44, 140, 50], [200, 60, 54]] : [[116, 104, 48], [44, 140, 40], [200, 60, 44]]
+    puffs = o.pose === 'alert' ? [[150, 190, 70], [100, 120, 82], [190, 80, 76]] : [[150, 190, 58], [100, 125, 70], [180, 80, 64]]
   } else {
     // Vetor puro (o app recusa <image> e data: em SVG de mod): nítida em qualquer densidade de tela.
     images = `<g transform="scale(${(828 / ART_SIDE).toFixed(4)})">${ART[art] ?? ART.calm!}</g>`
     // Fumaça sai do fornilho do cachimbo de cada figura (quadrado de 828).
     const [px, py] = PIPE[art] ?? PIPE.calm!
-    const r = o.pose === 'alert' ? 40 : 32
-    puffs = [[px - 6, py - 44, r], [px - 46, py - 96, r * 0.85], [px + 26, py - 140, r * 0.9]]
+    // Grande de propósito: 828 unidades viram 54 px na tela, então raio 60 são ~4 px.
+    const r = o.pose === 'alert' ? 72 : 58
+    puffs = [[px - 10, py - 60, r * 0.7], [px - 56, py - 130, r], [px - 16, py - 196, r * 0.85]]
   }
   const smokeSvg = smoke === 'none' ? '' : puffs.map(([x, y, r], i) => cloud(x!, y!, r!, `p${i + 1}`, o.small === true ? '#f2dfb1' : undefined)).join('')
   const dots = o.pose === 'think' ? [0, 1, 2].map(i => `<circle class="dot d${i}" cx="${600 + i * 80}" cy="96" r="30" fill="#8a877f"/>`).join('') : ''
@@ -67,55 +69,47 @@ export function snakeSvg(o: SnakeOptions): string {
       '<path d="M680 118a38 38 0 1 1 52 35c-10 4-16 12-16 22v10" fill="none" stroke="#151515" stroke-width="22" stroke-linecap="round"/><circle cx="716" cy="226" r="14" fill="#151515"/></g>'
     : ''
   const css = [
-    '.puff,.dot,.spark{opacity:0;transform-box:fill-box;transform-origin:center}',
+    // A fumaça e os pontos aparecem mesmo parados: com "reduzir movimento" a animação não roda.
+    '.puff,.dot,.spark{transform-box:fill-box;transform-origin:center}.dot{opacity:.7}',
     '.ask{transform-box:fill-box;transform-origin:20% 100%}',
-    '.b,.l,.t{transform-origin:50% 100%;transform-box:view-box}',
-    '.l{transition:transform .35s ease}',
+    '.b,.t{transform-origin:50% 100%;transform-box:view-box}',
   ]
   if (o.animate) {
     css.push(
       '@keyframes br{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}.b{animation:br 4s ease-in-out infinite}',
-      '@keyframes pf{0%{opacity:0;transform:translate(0,40%) scale(.5)}12%{opacity:1}60%{opacity:0;transform:translate(-25%,-170%) scale(1.1)}100%{opacity:0}}',
-      '@keyframes pd{0%{opacity:0;transform:translate(0,30%) scale(.6)}15%{opacity:1}85%{opacity:0;transform:translate(-30%,-190%) scale(1.45)}100%{opacity:0}}',
-      smoke === 'calm' ? '.p1{animation:pf 5s ease-out infinite}' : '',
-      smoke === 'busy' ? '.puff{animation:pf 3s ease-out infinite}.p2{animation-delay:1s}.p3{animation-delay:2s}' : '',
-      smoke === 'dense' ? '.puff{animation:pd 1.5s ease-out infinite}.p2{animation-delay:.5s}.p3{animation-delay:1s}' : '',
-      '@keyframes sk{0%,100%{transform:none}15%{transform:translateX(-2%) rotate(-3deg)}30%{transform:translateX(2%) rotate(3deg)}45%{transform:translateX(-2%) rotate(-2deg)}60%{transform:translateX(1%) rotate(1.5deg)}}',
-      o.pose === 'alert' ? '.t{animation:sk .6s ease-in-out 1}' : '',
+      '@keyframes pf{0%{opacity:0;transform:translate(0,35%) scale(.5)}20%{opacity:1}70%{opacity:.8}100%{opacity:0;transform:translate(-18%,-55%) scale(1.2)}}',
+      smoke === 'calm' ? '.puff{animation:pf 4.5s ease-out infinite backwards}.p2{animation-delay:1.5s}.p3{animation-delay:3s}' : '',
+      smoke === 'busy' ? '.puff{animation:pf 2.7s ease-out infinite backwards}.p2{animation-delay:.9s}.p3{animation-delay:1.8s}' : '',
+      smoke === 'dense' ? '.puff{animation:pf 1.5s ease-out infinite backwards}.p2{animation-delay:.5s}.p3{animation-delay:1s}' : '',
       '@keyframes ak{0%,100%{transform:none}50%{transform:translateY(-4%) rotate(-4deg)}}.ask{animation:ak 2.4s ease-in-out infinite}',
       '@keyframes dt{0%,100%{opacity:.15;transform:translateY(0)}40%{opacity:1;transform:translateY(-25%)}}.dot{animation:dt 1.2s ease-in-out infinite}.d1{animation-delay:.2s}.d2{animation-delay:.4s}',
-      '@keyframes sp{0%{opacity:0;transform:scale(.3)}40%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.6) rotate(40deg)}}.spark{animation:sp 1.1s ease-out 1}.s1{animation-delay:.15s}.s2{animation-delay:.3s}.s3{animation-delay:.45s}',
-      // Acompanha o cursor: inclina alguns graus para o lado em que o mouse está.
-      'svg:has(.zl:hover) .l{transform:rotate(-5deg)}svg:has(.zr:hover) .l{transform:rotate(5deg)}',
       STILL,
     )
-  } else if (o.pose === 'think') {
-    css.push('.dot{opacity:.6}')
   }
-  const body = `<style>${css.join('')}</style><g class="t"><g class="l"><g class="b">${images}${smokeSvg}</g></g></g>${dots}${sparks}${ask}` +
-    '<rect class="zl" width="414" height="828" fill="transparent"/><rect class="zr" x="414" width="414" height="828" fill="transparent"/>'
-  return svg(o.size, o.size, '0 0 828 828', body)
+  const figure = `<g class="t"><g class="b">${images}${smokeSvg}</g></g>${dots}${sparks}${ask}`
+  const draw = (style: string, content: string) => svg(o.size, o.size, '0 0 828 828', `<style>${style}</style>${content}`)
+  return draw(css.join(''), figure)
 }
 
-/** Anel fino de 14 px: arco proporcional (pathLength=100), que enche a partir de `from`. */
-export function ringSvg(pct: number, tone: Tone, animate: boolean, from?: number): string {
+/** Anel fino de 14 px: arco proporcional (pathLength=100). */
+export function ringSvg(pct: number, tone: Tone): string {
   const f = Math.max(0, Math.min(100, pct))
-  const start = from === undefined ? 0 : Math.max(0, Math.min(100, from))
-  const anim = animate && Math.round(start) !== Math.round(f)
-    ? `<style>@keyframes f{from{stroke-dashoffset:${(100 - start).toFixed(1)}}}.a{animation:f .6s ease-out}${STILL}</style>`
-    : ''
   return svg(14, 14, '0 0 14 14',
-    `${anim}<g transform="rotate(-90 7 7)"><circle cx="7" cy="7" r="6" fill="none" stroke="${TRACK}" stroke-width="2"/>` +
-    `<circle class="a" cx="7" cy="7" r="6" fill="none" stroke="${HEX[tone]}" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - f).toFixed(1)}"/></g>`)
+    `<g transform="rotate(-90 7 7)"><circle cx="7" cy="7" r="6" fill="none" stroke="${TRACK}" stroke-width="2"/>` +
+    `<circle cx="7" cy="7" r="6" fill="none" stroke="${HEX[tone]}" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - f).toFixed(1)}"/></g>`)
 }
 
-/** Selo de eficiência: letra grande sobre a cor; muda de cor com transição quando a nota muda. */
-export function gradeSvg(letter: string, tone: Tone, animate: boolean, fromTone?: Tone): string {
-  const anim = animate && fromTone !== undefined && fromTone !== tone
-    ? `<style>@keyframes c{from{fill:${HEX[fromTone]}}}.g{animation:c .8s ease}${STILL}</style>`
-    : ''
+/** Barra de um limite na faixa expandida. */
+export function barSvg(pct: number, tone: Tone): string {
+  const f = Math.max(0, Math.min(100, pct))
+  const fill = f === 0 ? '' : `<rect width="${Math.max(6, (f * 96) / 100).toFixed(1)}" height="6" rx="3" fill="${HEX[tone]}"/>`
+  return svg(96, 6, '0 0 96 6', `<rect width="96" height="6" rx="3" fill="${TRACK}"/>${fill}`)
+}
+
+/** Selo de eficiência: letra grande sobre a cor; a cor segue a nota. */
+export function gradeSvg(letter: string, tone: Tone): string {
   return svg(18, 18, '0 0 18 18',
-    `${anim}<rect class="g" width="18" height="18" rx="4" fill="${HEX[tone]}"/>` +
+    `<rect width="18" height="18" rx="4" fill="${HEX[tone]}"/>` +
     `<text x="9" y="13.2" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="12.5" font-weight="800" fill="#fff">${letter}</text>`)
 }
 

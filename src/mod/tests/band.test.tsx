@@ -24,7 +24,8 @@ type Seen = { toasts: string[]; filled: string[]; copied: string[]; stored: Reco
 function stand(on: any, usage: () => unknown, seen: Seen, own: string[] = []) {
   const mock = (name: string, fn: any) => { if (!own.includes(name)) on(name, fn) }
   on('command.register', () => ({ value: { command: 'tem-painel' } }))
-  on('ui.status', () => ({ value: undefined }))
+  // A faixa é o único lugar: a linha "tem-indicador" abaixo da caixa não volta.
+  on('ui.status', () => { throw new Error('a linha de status não deve ser usada') })
   on('ui.toast', (_: any, e: any) => { seen.toasts.push(e.text); return { value: undefined } })
   on('ui.copy', (_: any, e: any) => { seen.copied.push(e.text); return { value: { isCopied: true } } })
   on('prompt.read', () => ({ value: { text: seen.draft, cursor: 0 } }))
@@ -32,7 +33,7 @@ function stand(on: any, usage: () => unknown, seen: Seen, own: string[] = []) {
   on('store.get', (_: any, e: any) => ({ value: seen.stored[e.key] }))
   on('store.set', (_: any, e: any) => { seen.stored[e.key] = e.value; return { value: undefined } })
   on('clock.every', () => ({ value: { id: 1 } }))
-  on('clock.now', () => ({ value: 0 }))
+  mock('clock.now', () => ({ value: 0 }))
   mock('env.get', () => ({ value: undefined }))
   mock('vcs.detect', () => ({ vcs: 'git', root: '/', mainRoot: null, revision: 'abc', branch: 'main', defaultBranch: 'main', remote: null }))
   on('session.model', () => ({ value: 'claude-sonnet-5-5' }))
@@ -94,16 +95,16 @@ test('/tem-painel abre a faixa expandida; ▴ recolhe; –/+ fica salvo', async 
   stand(on, () => COLD, seen)
   await $.session.start(start)
   const ui = await $.ui.mount(band())
-  expect(await text(ui, /QUANDO CADA LIMITE/)).toBe(undefined)
+  expect(await text(ui, /^LIMITES$/)).toBe(undefined)
   const r = await $.command.run({ command: 'tem-painel', args: '' } as any)
   expect(r.text?.startsWith('Faixa do TEM expandida')).toBe(true)
-  expect(await text(ui, /QUANDO CADA LIMITE/)).toBe('QUANDO CADA LIMITE RENOVA')
-  expect(await text(ui, /POR QUE A EFICIÊNCIA/)).toBe('POR QUE A EFICIÊNCIA ESTÁ E')
+  expect(await text(ui, /^LIMITES$/)).toBe('LIMITES')
+  expect(await text(ui, /^EFICIÊNCIA/)).toBe('EFICIÊNCIA E')
   expect(await text(ui, /^main$/)).toBe('main')
   expect(await text(ui, /sessão de/)).toBe('sessão de 1h30')
   expect(seen.stored['faixa-tamanho']).toBe(undefined)
   await ui.press({ key: 'expand' })
-  expect(await text(ui, /QUANDO CADA LIMITE/)).toBe(undefined)
+  expect(await text(ui, /^LIMITES$/)).toBe(undefined)
   await ui.press({ key: 'size' })
   expect(seen.stored['faixa-tamanho']).toBe('min')
   expect(await text(ui, /^TEM$/)).toBe(undefined)
@@ -205,4 +206,40 @@ test('/tem faixa aviso <nome> off silencia só aquele aviso', async ($, on) => {
   const ui = await $.ui.mount(band())
   expect(await text(ui, /da semana/)).toBe(undefined)
   expect(await text(ui, /^Tudo certo\.$/)).toBe('Tudo certo.')
+})
+
+test('▴ volta ao tamanho salvo; na largura mínima não há "+" sem efeito', async ($, on) => {
+  const seen = fresh()
+  seen.stored['faixa-tamanho'] = 'min'
+  stand(on, () => CALM, seen)
+  await $.session.start(start)
+  const ui = await $.ui.mount(band())
+  await ui.press({ key: 'expand' })
+  expect(await text(ui, /^LIMITES$/)).toBe('LIMITES')
+  await ui.press({ key: 'expand' })
+  expect(await text(ui, /^TEM$/)).toBe(undefined)
+  const tiny = await $.ui.mount(band('desktop', 40))
+  expect(await tiny.find({ type: 'Button', text: /^＋$/ })).toBe(undefined)
+})
+
+
+test('a cobra segura a pose por 3 s antes de trocar', async ($, on) => {
+  const seen = fresh()
+  let now = 10_000
+  let redraw: (() => unknown) | undefined
+  stand(on, () => CALM, seen, ['clock.now'])
+  on('clock.now', () => ({ value: now }))
+  on('clock.after', (_: any, e: any, next: any) => next(e))
+  on('tool.call', () => ({ result: 'ok', text: 'ok' }))
+  await $.session.start(start)
+  const ui = await $.ui.mount(band())
+  const snake = async () => String(((await ui.find({ type: 'Svg' })) as any)?.props?.source)
+  const calm = await snake()
+  now += 500
+  await $.tool.call({ tool: 'Read', file_path: '/a.txt' } as any)
+  expect(await snake()).toBe(calm)
+  now += 3000
+  await $.session.state({ status: 'busy' })
+  await $.tool.call({ tool: 'Edit', file_path: '/a.txt' } as any)
+  expect(await snake() === calm).toBe(false)
 })

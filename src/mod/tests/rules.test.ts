@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import {
   activity, activityKey, bandPrefs, barColor, cacheMinutes, copyLabel, efficiency, friendlyModel, isHeavyTurn, GENERIC_COMPACT, layoutFor,
-  memoryText, meterLabel, parseRecommendation, phraseOf, pickAlert, poseArt, poseOf, rounded, severity, signals, statusIcon, statusText, toneOf, useLabel,
+  memoryText, meterLabel, parseRecommendation, phraseOf, pickAlert, poseArt, poseOf, rounded, severity, signals, statusIcon, toneOf, useLabel,
 } from '../hooks/rules'
 import type { Pose } from '../hooks/rules'
 import type { Snapshot } from '../types'
@@ -33,9 +33,6 @@ test('memória rápida e números em linguagem simples', () => {
 
 test('linha curta com a cor do estado', () => {
   expect(pickAlert(snap(), NOW)).toBe(undefined)
-  expect(statusText(snap(), NOW)).toBe('🟢 Tudo certo · eficiência A · Sonnet 5.5 · conversa 126 mil · semana 4%')
-  expect(statusText(snap({ tokens: 300_000 }), NOW).startsWith('🟡 Hora de resumir a conversa')).toBe(true)
-  expect(statusText(snap({ model: 'Opus 5.5' }), NOW).startsWith('🟡')).toBe(true)
 })
 
 test('um alerta por vez, na ordem de custo', () => {
@@ -193,7 +190,6 @@ test('dados ausentes: primeira mensagem, sem limites, sem cache', () => {
   expect(pickAlert(bare, NOW)).toBe(undefined)
   expect(cacheMinutes(bare, NOW)).toBe(undefined)
   expect(signals(bare, NOW).map(s => s.text)).toEqual(['Sem trocas no meio'])
-  expect(statusText(bare, NOW)).toBe('🟢 Tudo certo · eficiência A · ?')
   expect(phraseOf(undefined, 'idle', bare, NOW).lead).toBe('Tudo certo.')
 })
 

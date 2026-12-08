@@ -78,8 +78,6 @@ export type Alert = {
   note?: string
 }
 
-export const DOT: Record<Level, string> = { ok: '🟢', attention: '🟡', action: '🔴' }
-
 export function friendlyModel(id: string): string {
   const m = /(opus|sonnet|haiku|fable)-(\d+)(?:-(\d{1,2}))?(?!\d)/i.exec(id)
   if (!m) return id
@@ -204,7 +202,7 @@ export const copyLabel = (command: string): string =>
 
 /** O botão que põe o comando na caixa de mensagem (o usuário confirma com Enter). */
 export const useLabel = (command: string): string =>
-  command.startsWith('/compact ') ? 'usar /compact…' : `usar ${command}`
+  command.startsWith('/compact ') ? 'usar /compact…' : command === '/model sonnet' ? 'trocar para Sonnet' : `usar ${command}`
 
 /** Quão grave é um alerta. A faixa fechada só volta quando este número sobe. */
 export function severity(alert: Alert | undefined): number {
@@ -218,15 +216,6 @@ export function redEvent(s: Snapshot, alert: Alert | undefined): string | undefi
   if (alert?.level !== 'action') return undefined
   // Cada pausa é um evento; a semana crítica é um só.
   return alert.id === 'cold' ? `cold:${s.lastRequestAt}` : alert.id
-}
-
-/** Linha curta abaixo da caixa de mensagem. A bolinha leva a cor do estado. */
-export function statusText(s: Snapshot, now: number, muted: readonly string[] = []): string {
-  const alert = pickAlert(s, now, muted)
-  const parts = [`${DOT[alert?.level ?? 'ok']} ${alert?.headline ?? 'Tudo certo'}`, `eficiência ${efficiency(severity(alert)).letter}`, s.model]
-  if (s.tokens !== undefined) parts.push(`conversa ${rounded(s.tokens)}`)
-  if (s.weekPercent !== undefined) parts.push(`semana ${Math.round(s.weekPercent)}%`)
-  return parts.join(' · ')
 }
 
 /** O comando que o Claude escreveu entre crases no fim da resposta (linha pedida pelo hook D-027). */
@@ -401,7 +390,9 @@ export function signals(s: Snapshot, now: number): Signal[] {
   if (idle !== undefined) out.push(idle >= LIMITS.idleMinutes && (t ?? 0) >= LIMITS.coldTokens ? { mark: 'bad', text: 'Pausa longa com conversa grande', detail: `${duration(idle)} parado` } : { mark: 'ok', text: 'Sem pausa longa' })
   if (s.model.startsWith('Opus')) {
     const work = activity(s.turns)
-    out.push(work === 'heavy' ? { mark: 'ok', text: 'Opus com trabalho pesado' } : { mark: 'warn', text: 'Opus em conversa de rotina', detail: 'o Sonnet basta' })
+    out.push(work === 'heavy' ? { mark: 'ok', text: 'Opus com trabalho pesado' }
+      : work === 'routine' ? { mark: 'warn', text: 'Opus em conversa de rotina', detail: 'o Sonnet basta' }
+        : { mark: 'warn', text: 'Opus em uso', detail: 'se for simples, o Sonnet gasta menos' })
   } else if (s.model !== '?') out.push({ mark: 'ok', text: 'Modelo combina com o trabalho', detail: s.model })
   const broke = (t ?? 0) >= LIMITS.switchTokens && s.missCauses.some(c => c === 'model_changed' || c === 'tools_changed')
   out.push(broke ? { mark: 'warn', text: 'Troca de modelo ou ferramentas no meio' } : { mark: 'ok', text: 'Sem trocas no meio' })

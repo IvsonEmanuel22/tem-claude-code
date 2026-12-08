@@ -1,19 +1,17 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import { gradeSvg, ringSvg, snakeSvg, statusSvg, THIN } from './draw'
+import { barSvg, gradeSvg, ringSvg, snakeSvg, statusSvg, THIN } from './draw'
 import {
   activityKey, bandPrefs, cacheMinutes, cacheTone, contextPercent, contextTone, copyLabel, duration, efficiency, friendlyModel, isHeavyTurn,
   layoutFor, limitTone, LIMITS, meterLabel, noteAge, parseRecommendation, phraseOf, pickAlert, poseOf, redEvent, resetText, rounded, severity,
-  signals, statusIcon, statusText, toneOf, useLabel, clockTime,
+  signals, statusIcon, toneOf, useLabel, clockTime,
 } from './rules'
-import type { Alert, Layout, Tone } from './rules'
-import type { BandSize, Doing, Facts, Feedback, Prefs, Previous, Snapshot } from '../types'
+import type { Alert, Layout, Pose, Tone } from './rules'
+import type { BandSize, Doing, Facts, Feedback, Prefs, Snapshot } from '../types'
 
 
 const EMPTY: Snapshot = { model: '?', modelId: '?', missCauses: [] }
-/** Medidor sem número: o app só entrega cache e limites depois de uma resposta nesta sessão do app. */
-const NO_DATA = 'sem dados ainda; aparece depois da próxima resposta do Claude.'
 const snapshot = atom({ plugin: 'tem-indicador', key: 'snapshot' } as const, EMPTY, { shape: 'snapshot-6' })
 const clock = atom({ plugin: 'tem-indicador', key: 'now' } as const, 0, { shape: 'now-1' })
 const size = atom({ plugin: 'tem-indicador', key: 'size' } as const, 'normal' as BandSize, { shape: 'size-1' })
@@ -21,8 +19,6 @@ const doing = atom({ plugin: 'tem-indicador', key: 'doing' } as const, { status:
 // Sem retorno = texto vazio (o estado do app não guarda null).
 const NO_FEEDBACK: Feedback = { text: '', until: 0 }
 const feedback = atom({ plugin: 'tem-indicador', key: 'feedback' } as const, NO_FEEDBACK, { shape: 'feedback-2' })
-const previous = atom({ plugin: 'tem-indicador', key: 'previous' } as const, {} as Previous, { shape: 'previous-1' })
-const shown = atom({ plugin: 'tem-indicador', key: 'shown' } as const, {} as Previous, { shape: 'shown-1' })
 const facts = atom({ plugin: 'tem-indicador', key: 'facts' } as const, { tools: 0 } as Facts, { shape: 'facts-1' })
 const prefs = atom({ plugin: 'tem-indicador', key: 'prefs' } as const, { animations: true, size: 'normal', muted: [] } as Prefs, { shape: 'prefs-1' })
 const toasted = atom({ plugin: 'tem-indicador', key: 'toasted' } as const, [] as string[], { shape: 'toasted-1' })
@@ -95,19 +91,6 @@ async function refresh($: any) {
   const s = await read($, snapshot)
   const alert = pickAlert(s, now, p.muted)
   const eff = efficiency(severity(alert))
-  $.ui.status(statusText(s, now, p.muted))
-
-  // Valores mostrados agora; os anteriores servem de ponto de partida das animações.
-  const m = cacheMinutes(s, now)
-  const next: Previous = {
-    ctx: contextPercent(s), cache: m === undefined ? undefined : (m / (s.ttlMinutes ?? 60)) * 100,
-    h5: s.fiveHourPercent, wk: s.weekPercent, grade: eff.letter, tone: eff.tone,
-  }
-  const before = await read($, shown)
-  if (JSON.stringify(before) !== JSON.stringify(next)) {
-    await update($, previous, () => before)
-    await update($, shown, () => next)
-  }
 
   // Toast só na entrada em vermelho, uma vez por evento.
   const event = redEvent(s, alert)
@@ -164,10 +147,22 @@ async function setSize($: any, value: BandSize) {
   if (value !== 'max') await $.store.set(SIZE_KEY, value)
 }
 
+/** Fecha a faixa expandida e volta ao tamanho salvo. */
+async function collapse($: any) {
+  let saved: unknown
+  try {
+    saved = await $.store.get(SIZE_KEY)
+  } catch {
+    saved = undefined
+  }
+  await update($, size, () => (saved === 'min' ? 'min' : 'normal'))
+}
+
 export const register: Register = on => {
   on('tool.call', async ($, e: any, next) => {
     tools.push({ tool: e.tool, command: typeof e.command === 'string' ? e.command : undefined })
-    await update($, doing, d => ({ ...d, status: 'busy' as const, tool: String(e.tool) }))
+    // As ferramentas de um subagente não trocam o "Delegando…" da conversa principal.
+    if (e.agentId === undefined) await update($, doing, d => ({ ...d, status: 'busy' as const, tool: String(e.tool) }))
     await update($, facts, f => ({ ...f, tools: f.tools + 1 }))
     return next(e)
   })
@@ -206,7 +201,7 @@ export const register: Register = on => {
     await refresh($)
     await setSize($, 'max')
 
-    return { text: 'Faixa do TEM expandida (acima da caixa de mensagem). Recolha com ▴.' }
+    return { text: 'Faixa do TEM expandida (acima da caixa de mensagem). Recolha com ▲.' }
   })
 
   on('session.measure', async ($, e, next) => {
@@ -235,8 +230,6 @@ export const register: Register = on => {
       const s = await read($, snapshot)
       const hadAlert = pickAlert(s, await read($, clock), (await read($, prefs)).muted) !== undefined
       await update($, snapshot, () => EMPTY)
-      await update($, previous, () => ({}))
-      await update($, shown, () => ({}))
       await update($, facts, f => ({ ...f, tools: 0 }))
       if (hadAlert) await flash($, 'Tudo limpo de novo.', 4000, true)
     }
@@ -252,7 +245,6 @@ export const register: Register = on => {
     const chosen = await read($, size)
     const d = await read($, doing)
     const fb = await read($, feedback)
-    const prev = await read($, previous)
     const fact = await read($, facts)
     const alert = pickAlert(s, now, pr.muted)
     const tone = toneOf(alert)
@@ -266,28 +258,42 @@ export const register: Register = on => {
     const anim = pr.animations
     const isClean = fb.text !== '' && fb.isClean === true
     // (não chame um parâmetro de `h`: é a fábrica do JSX)
-    const pic = (source: string, pw: number, ph: number, alt: string, isInteractive = false) =>
-      Svg === undefined ? undefined : <Svg source={source} alt={alt} width={pw} height={ph} isInteractive={isInteractive || undefined} />
+    const pic = (source: string, pw: number, ph: number, alt: string) =>
+      Svg === undefined ? undefined : <Svg source={source} alt={alt} width={pw} height={ph} />
 
     const command = alert?.command
     const phrase = phraseOf(alert, act, s, now)
     const icon = statusIcon(alert, act)
+    const want = poseOf(tone, act, isClean)
+    if (want !== look.pose) {
+      const t: number = await $.clock.now()
+      const left = HOLD_MS - (t - look.at)
+      if (look.pose === undefined || want === 'alert' || want === 'done' || left <= 0) look = { pose: want, at: t }
+      else if (!isRedrawPending) {
+        isRedrawPending = true
+        $.clock.after(left, () => {
+          isRedrawPending = false
+          void $.clock.now().then((n: number) => update($, clock, () => n))
+        })
+      }
+    }
+    const pose = look.pose ?? want
     const snake = (px: number, small = false) =>
-      pic(snakeSvg({ pose: poseOf(tone, act, isClean), size: px, animate: anim, small }), px, px, `Cobra Fumando (${act === 'idle' ? 'sentinela' : act})`, true)
+      pic(snakeSvg({ pose, size: px, animate: anim, small }), px, px, `Cobra Fumando (${act === 'idle' ? 'sentinela' : act})`)
     const statusMark = Svg === undefined
       ? <Text color={TONE_COLOR[tone]}>●</Text>
       : pic(statusSvg(icon, tone, anim), 16, 16, icon === 'spin' ? 'trabalhando' : icon === 'ask' ? 'esperando seu OK' : 'estado')
     const action = (key: string) => command === undefined ? undefined : (
-      <Button key={key} label={useLabel(command)} variant="primary" onPress={(press: any) => void useCommand($, command, press.surface)} />
+      <Button key={key} label={useLabel(command)} onPress={(press: any) => void useCommand($, command, press.surface)} />
     )
     const sizeButtons = (
       <Box flexDirection="row" gap="xs" alignItems="center">
-        <Button key="expand" plain dimColor label={view === 'max' ? '▴' : '▾'} onPress={() => void setSize($, view === 'max' ? 'normal' : 'max')} />
-        <Button key="size" plain dimColor label={view === 'min' ? '+' : '−'} onPress={() => void setSize($, view === 'min' ? 'normal' : 'min')} />
+        <Button key="expand" plain dimColor label={view === 'max' ? '▲' : '▼'} onPress={() => void (view === 'max' ? collapse($) : setSize($, 'max'))} />
+        {layout !== 'min' && <Button key="size" plain dimColor label={view === 'min' ? '＋' : '—'} onPress={() => void setSize($, view === 'min' ? 'normal' : 'min')} />}
       </Box>
     )
     const phraseText = (lines?: number) => (
-      <Text key="phrase" weight={alert === undefined ? 'medium' : 'semibold'} color={alert === undefined ? (act === 'idle' ? 'subtle' : 'text') : TONE_COLOR[tone]} maxLines={lines} wrap={lines === 1 ? 'truncate-end' : 'wrap'}>
+      <Text key="phrase" weight="medium" color={alert === undefined && act === 'idle' ? 'subtle' : 'text'} maxLines={lines} wrap={lines === 1 ? 'truncate-end' : 'wrap'}>
         {phrase.lead}
         {phrase.em !== undefined && <Text weight="bold" color={TONE_COLOR[tone === 'ok' ? 'crit' : tone]}>{phrase.em}</Text>}
         {phrase.tail ?? ''}
@@ -321,152 +327,140 @@ export const register: Register = on => {
     const meter = (k: 'ctx' | 'cache' | 'h5' | 'wk', pct: number | undefined, value: string, t: Tone) => {
       const label = meterLabel(k, labelMode)
       return (
-        <Box key={`m-${k}`} flexDirection="row" alignItems="center" gap="xs" paddingX="xs" hover={{ scope: `m-${k}`, backgroundColor: '#8a877f24' }}>
-          {pct === undefined ? undefined : pic(ringSvg(pct, t, anim, prev[k]), 14, 14, '')}
-          <Text weight="bold" tabular color={value === '?' ? 'subtle' : numColor(t, hot(k))} dimColor={value === '?' || undefined}>{value}</Text>
-          {label !== '' && <Text color="subtle">{label}</Text>}
+        <Box key={`m-${k}`} flexDirection="row" alignItems="center" gap="xs">
+          {pct === undefined ? undefined : pic(ringSvg(pct, t), 14, 14, '')}
+          <Text weight="semibold" tabular color={value === '?' ? 'subtle' : numColor(t, hot(k))} dimColor={value === '?' || undefined}>{value}</Text>
+          {label !== '' && <Text size="footnote" color="subtle">{label}</Text>}
         </Box>
       )
     }
-    const detailOf: Record<string, string> = {
-      eff: `Eficiência ${eff.letter} (${eff.score}): o quanto a conversa está gastando bem a cota, não a qualidade das respostas.`,
-      ctx: `Conversa: ${rounded(s.tokens)} de ${rounded(LIMITS.compactTokens)} (o ideal do TEM).`,
-      cache: cacheM === undefined ? `Memória rápida (cache): ${NO_DATA}`
-        : cacheM > 0 ? `Memória rápida: esfria às ${clockTime(s.expiresAt!)}, ${ttl === 5 ? '5 min' : '1h'} de duração; cada resposta renova.`
-          : `Memória rápida: expirou às ${clockTime(s.expiresAt!)}; a próxima mensagem relê tudo a preço cheio.`,
-      h5: s.fiveHourPercent === undefined ? `Últimas 5 horas: ${NO_DATA}` : `Últimas 5 horas: ${Math.round(s.fiveHourPercent)}% usado${resetText(s.fiveHourResetsAt, now) ? ` · renova ${resetText(s.fiveHourResetsAt, now)}` : ''}.`,
-      wk: s.weekPercent === undefined ? `Semana: ${NO_DATA}` : `Semana: ${Math.round(s.weekPercent)}% usado${resetText(s.weekResetsAt, now) ? ` · renova ${resetText(s.weekResetsAt, now)}` : ''}.`,
-      model: `Modelo atual: ${s.model}.`,
-    }
-    const chip = (key: string) => (
-      <Box key={key} flexDirection="row" alignItems="center" flexShrink={0} paddingX="xs" backgroundColor="#8a877f22" hover={{ scope: 'm-model' }}>
-        <Text weight={hot('model') ? 'semibold' : undefined} color={hot('model') ? TONE_COLOR[tone] : 'subtle'} wrap="truncate-end" maxLines={1}>{layout === 'full' ? s.model : s.model.split(' ')[0]}</Text>
-      </Box>
-    )
-    const chipUp = layout === 'stack' || layout === 'narrow'
+    const chip = <Text key="chip" size="footnote" color={hot('model') ? TONE_COLOR[tone] : 'subtle'} wrap="truncate-end" maxLines={1}>{layout === 'full' ? s.model : s.model.split(' ')[0]}</Text>
     const meters = (
-      <Box key="meters" flexDirection="row" alignItems="center" flexWrap="wrap" columnGap={layout === 'full' ? 3 : 2} rowGap="xs" minWidth={0}>
-        <Box key="m-eff" flexDirection="row" alignItems="center" gap="xs" paddingX="xs" hover={{ scope: 'm-eff', backgroundColor: '#8a877f24' }}>
-          {Svg === undefined ? <Text weight="bold" color={TONE_COLOR[eff.tone]}>[{eff.letter}]</Text> : pic(gradeSvg(eff.letter, eff.tone, anim, prev.tone as Tone | undefined), 18, 18, `eficiência ${eff.letter}`)}
-          <Text weight="bold" tabular>{eff.score}</Text>
-          {meterLabel('eff', labelMode) !== '' && <Text color="subtle">{meterLabel('eff', labelMode)}</Text>}
+      <Box key="meters" flexDirection="row" alignItems="center" flexWrap="wrap" columnGap={layout === 'full' ? 4 : 3} rowGap="sm" minWidth={0}>
+        <Box key="m-eff" flexDirection="row" alignItems="center" gap="xs">
+          {Svg === undefined ? <Text weight="bold" color={TONE_COLOR[eff.tone]}>[{eff.letter}]</Text> : pic(gradeSvg(eff.letter, eff.tone), 18, 18, `eficiência ${eff.letter}`)}
+          <Text weight="semibold" tabular>{eff.score}</Text>
+          {meterLabel('eff', labelMode) !== '' && <Text size="footnote" color="subtle">{meterLabel('eff', labelMode)}</Text>}
         </Box>
         {meter('ctx', ctxP === undefined ? undefined : Math.min(100, ctxP), ctxP === undefined ? '?' : `${ctxP}%`, contextTone(ctxP))}
         {meter('cache', cacheM === undefined ? undefined : (cacheM / ttl) * 100, cacheM === undefined ? '?' : cacheM <= 0 ? 'expirou' : duration(cacheM), cacheTone(cacheM))}
         {meter('h5', s.fiveHourPercent, s.fiveHourPercent === undefined ? '?' : `${Math.round(s.fiveHourPercent)}%`, limitTone(s.fiveHourPercent))}
         {meter('wk', s.weekPercent, s.weekPercent === undefined ? '?' : `${Math.round(s.weekPercent)}%`, limitTone(s.weekPercent))}
-        {!chipUp && chip('chip')}
+        {chip}
       </Box>
     )
-    // Ao passar o mouse num medidor, a linha abaixo diz o que ele é e quando renova.
-    const reveal = (
-      <Box key="reveal" flexDirection="column">
-        {Object.entries(detailOf).map(([k, text]) => (
-          <Box key={`d-${k}`} display="none" hover={{ scope: `m-${k}`, display: 'flex' }}>
-            <Text size="caption" color="subtle">{text}</Text>
-          </Box>
-        ))}
-      </Box>
-    )
-
-    // ---------- andar 1
+    // ---------- andar 1: frase à esquerda; ação e botões de tamanho juntos no canto direito
     const narrow = layout === 'narrow'
     const row1 = (
-      <Box key="row1" flexDirection="row" alignItems="center" gap="sm" minWidth={0}>
-        <Box flexShrink={0} flexDirection="row" alignItems="center" gap="sm">{statusMark}<Text weight="semibold">TEM</Text></Box>
+      <Box key="row1" flexDirection="row" alignItems="center" gap="md" minWidth={0}>
+        <Box flexShrink={0} flexDirection="row" alignItems="center" gap="sm">{statusMark}<Text size="caption" weight="bold" color="subtle">TEM</Text></Box>
         <Box flexGrow={1} flexShrink={1} minWidth={0}>{feedbackText ?? phraseText(narrow ? 2 : 1)}</Box>
         {!narrow && feedbackText === undefined && <Box flexShrink={0}>{action('use')}</Box>}
-        {chipUp && chip('chip-top')}
       </Box>
     )
 
     const main = (
-      <Box key="main" flexDirection="row" alignItems="center" gap="md" paddingX="md" paddingY="sm">
-        <Box flexShrink={0}>{snake(narrow ? 40 : 54)}</Box>
-        <Box flexDirection="column" gap="xs" flexGrow={1} flexShrink={1} minWidth={0}>
+      <Box key="main" flexDirection="row" alignItems="center" gap="lg" paddingLeft="md" paddingRight="xs">
+        <Box flexShrink={0}>{snake(narrow ? 44 : 60)}</Box>
+        <Box flexDirection="column" gap="md" flexGrow={1} flexShrink={1} minWidth={0} paddingY="md">
           {row1}
           {narrow && feedbackText === undefined && command !== undefined && <Box flexDirection="row">{action('use')}</Box>}
           {meters}
-          {reveal}
         </Box>
-        <Box alignSelf="center" flexShrink={0}>{sizeButtons}</Box>
+        <Box key="corner" alignSelf="flex-start" flexShrink={0}>{sizeButtons}</Box>
       </Box>
     )
 
     return (
       <Box key="band" flexDirection="column" borderStyle="round" borderColor={tone === 'ok' ? 'promptBorder' : TONE_COLOR[tone]} backgroundColor={TINT[tone]}>
         {main}
-        {view === 'max' && details(ui, $, s, now, alert, eff, fact, Svg)}
+        {view === 'max' && details(ui, $, s, now, alert, eff, fact, Svg, layout)}
       </Box>
     )
   })
 }
 
+// Pose desenhada agora e quando mudou. Cada pose fica pelo menos
+// HOLD_MS: sem isso, ferramentas em sequência faziam a cobra trocar várias vezes por segundo.
+const HOLD_MS = 3000
+let look: { pose?: Pose; at: number } = { at: 0 }
+let isRedrawPending = false
+
 // Ferramentas usadas desde a última resposta (recomeça numa recarga, sem prejuízo).
 let tools: { tool: string; command?: string }[] = []
 
-/** A faixa expandida: só explicações. Os números já estão no andar 2. */
-function details(ui: any, $: any, s: Snapshot, now: number, alert: Alert | undefined, eff: ReturnType<typeof efficiency>, fact: Facts, Svg: any) {
+/** A faixa expandida: o que fazer, os limites e o porquê da nota, em cartões. */
+function details(ui: any, $: any, s: Snapshot, now: number, alert: Alert | undefined, eff: ReturnType<typeof efficiency>, fact: Facts, Svg: any, layout: Layout) {
   const { Box, Text, Button } = ui
   const command = alert?.command
   const MARK = { ok: ['✓', 'success'], warn: ['!', 'warning'], bad: ['✕', 'error'] } as const
+  const CARD = '#8a877f14'
+  const isWide = layout === 'full' || layout === 'compact'
   const heading = (t: string) => <Text size="caption" color="subtle" weight="semibold">{t.toUpperCase()}</Text>
   const thin = (svg: string, text: string, key: string) => (
     <Box key={key} flexDirection="row" alignItems="center" gap="xs">
       {Svg !== undefined && <Svg source={svg} alt="" width={14} height={14} />}
-      <Text size="footnote" color="subtle">{text}</Text>
+      <Text size="caption" color="subtle">{text}</Text>
     </Box>
   )
   const age = noteAge(s, now)
   const m = cacheMinutes(s, now)
+  const ctx = contextPercent(s)
   const turns = (s.turns ?? []).slice(-4).reverse()
+  const renews = (iso: string | undefined) => (resetText(iso, now) ? `renova ${resetText(iso, now)}` : '')
+  const limit = (key: string, label: string, pct: number | undefined, t: Tone, value: string, hint: string) => (
+    <Box key={key} flexDirection="row" alignItems="center" gap="sm" minWidth={0}>
+      <Box width={9} flexShrink={0}><Text size="footnote">{label}</Text></Box>
+      {Svg !== undefined && <Box flexShrink={0}><Svg source={barSvg(pct ?? 0, t)} alt="" width={96} height={6} /></Box>}
+      <Box width={8} flexShrink={0}><Text size="footnote" weight="semibold" tabular color={t === 'ok' ? 'text' : TONE_COLOR[t]}>{value}</Text></Box>
+      <Box flexShrink={1} minWidth={0}><Text size="caption" color="subtle" wrap="truncate-end" maxLines={1}>{hint}</Text></Box>
+    </Box>
+  )
 
   return (
-    <Box key="more" flexDirection="column" gap="sm" paddingX="md" paddingBottom="sm">
-      <Box flexDirection="column" gap="xs">
-        <Text weight="semibold">{alert?.headline ?? 'Tudo certo'}</Text>
-        <Text color="subtle">{alert?.why ?? 'Nada para fazer agora. Pode continuar.'}</Text>
-        {command !== undefined && (
-          <Box flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
-            <Text mono color="claude">{command}</Text>
-            <Button key="use-card" label={useLabel(command)} variant="primary" onPress={(p: any) => void useCommand($, command, p.surface)} />
-            <Button key="copy-card" plain dimColor label={copyLabel(command)} onPress={(p: any) => void copyCommand($, command, p.surface)} />
-          </Box>
-        )}
-        {alert?.note !== undefined && <Text size="footnote" color="subtle">{alert.note}</Text>}
-      </Box>
-
-      <Box flexDirection="column">
-        {heading('Quando cada limite renova')}
-        <Text size="footnote">Memória rápida: {m === undefined ? 'sem dados ainda' : m > 0 ? `expira às ${clockTime(s.expiresAt!)} se ninguém escrever; cada resposta renova` : `expirou às ${clockTime(s.expiresAt!)}; a próxima mensagem cria de novo, a preço cheio`}</Text>
-        <Text size="footnote">Últimas 5 horas: {s.fiveHourPercent === undefined ? 'sem dados ainda' : `${Math.round(s.fiveHourPercent)}% usado${resetText(s.fiveHourResetsAt, now) ? ` · renova ${resetText(s.fiveHourResetsAt, now)}` : ''}`}</Text>
-        <Text size="footnote">Semana: {s.weekPercent === undefined ? 'sem dados ainda' : `${Math.round(s.weekPercent)}% usado${resetText(s.weekResetsAt, now) ? ` · renova ${resetText(s.weekResetsAt, now)}` : ''}`}</Text>
-        <Text size="footnote">Conversa: {rounded(s.tokens)} de {rounded(LIMITS.compactTokens)} (o ideal do TEM) · {s.model}</Text>
-      </Box>
-
-      <Box flexDirection="column">
-        {heading(`Por que a eficiência está ${eff.letter}`)}
-        {signals(s, now).map((sg, i) => (
-          <Box key={`sg-${i}`} flexDirection="row" gap="xs">
-            <Text weight="bold" color={MARK[sg.mark][1]}>{MARK[sg.mark][0]}</Text>
-            <Text size="footnote">{sg.text}{sg.detail ? ` · ${sg.detail}` : ''}</Text>
-          </Box>
-        ))}
-        <Text size="caption" color="subtle">A eficiência não avalia as respostas do Claude: mostra o quanto esta conversa está gastando bem a sua cota.</Text>
-      </Box>
-
-      {turns.length > 0 && (
-        <Box flexDirection="column">
-          {heading('Últimas respostas')}
-          <Text size="footnote" color="subtle">{turns.map(h => (h ? 'pesada' : 'leve')).join(' · ')} (da mais recente)</Text>
+    <Box key="more" flexDirection="column" gap="md" paddingX="md" paddingBottom="md">
+      {alert !== undefined && (
+        <Box key="todo" flexDirection="column" gap="sm" paddingX="md" paddingY="sm" borderStyle="round" borderColor="promptBorder" backgroundColor={CARD}>
+          <Text weight="semibold">{alert.headline}</Text>
+          <Text size="footnote" color="subtle">{alert.why}</Text>
+          {command !== undefined && (
+            <Box flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
+              <Text mono size="footnote" color="claude">{command}</Text>
+              <Button key="use-card" label={useLabel(command)} variant="primary" onPress={(p: any) => void useCommand($, command, p.surface)} />
+              <Button key="copy-card" plain dimColor label={copyLabel(command)} onPress={(p: any) => void copyCommand($, command, p.surface)} />
+            </Box>
+          )}
+          {alert.note !== undefined && <Text size="caption" color="subtle">{alert.note}</Text>}
         </Box>
       )}
 
-      <Box flexDirection="row" flexWrap="wrap" columnGap={3} rowGap="xs">
+      <Box key="cards" flexDirection={isWide ? 'row' : 'column'} gap="md" alignItems="stretch">
+        <Box key="limits" flexDirection="column" gap="sm" paddingX="md" paddingY="sm" borderStyle="round" borderColor="promptBorder" backgroundColor={CARD} flexGrow={1} flexShrink={1} minWidth={0}>
+          {heading('Limites')}
+          {limit('l-ctx', 'Conversa', ctx, contextTone(ctx), ctx === undefined ? '?' : `${ctx}%`, `${rounded(s.tokens)} de ${rounded(LIMITS.compactTokens)}`)}
+          {limit('l-cache', 'Cache', m === undefined ? undefined : (m / (s.ttlMinutes ?? 60)) * 100, cacheTone(m), m === undefined ? '?' : m > 0 ? duration(m) : 'expirou', m === undefined ? 'sem dados ainda' : m > 0 ? `até ${clockTime(s.expiresAt!)}` : `às ${clockTime(s.expiresAt!)}`)}
+          {limit('l-h5', '5 horas', s.fiveHourPercent, limitTone(s.fiveHourPercent), s.fiveHourPercent === undefined ? '?' : `${Math.round(s.fiveHourPercent)}%`, s.fiveHourPercent === undefined ? 'sem dados ainda' : renews(s.fiveHourResetsAt))}
+          {limit('l-wk', 'Semana', s.weekPercent, limitTone(s.weekPercent), s.weekPercent === undefined ? '?' : `${Math.round(s.weekPercent)}%`, s.weekPercent === undefined ? 'sem dados ainda' : renews(s.weekResetsAt))}
+        </Box>
+
+        <Box key="why" flexDirection="column" gap="xs" paddingX="md" paddingY="sm" borderStyle="round" borderColor="promptBorder" backgroundColor={CARD} flexGrow={1} flexShrink={1} minWidth={0}>
+          {heading(`Eficiência ${eff.letter}`)}
+          {signals(s, now).map((sg, i) => (
+            <Box key={`sg-${i}`} flexDirection="row" gap="xs">
+              <Text size="footnote" weight="bold" color={MARK[sg.mark][1]}>{MARK[sg.mark][0]}</Text>
+              <Text size="footnote">{sg.text}{sg.detail ? <Text size="footnote" color="subtle">{` · ${sg.detail}`}</Text> : ''}</Text>
+            </Box>
+          ))}
+          <Text size="caption" color="subtle">Mede o gasto da cota, não as respostas.</Text>
+        </Box>
+      </Box>
+
+      <Box key="facts" flexDirection="row" flexWrap="wrap" columnGap={3} rowGap="xs">
         {fact.branch !== undefined && thin(THIN.branch, fact.branch, 'f-branch')}
         {s.startedAt !== undefined && thin(THIN.time, `sessão de ${duration(Math.max(0, Math.floor((now - s.startedAt) / 60_000)))}`, 'f-time')}
         {thin(THIN.tools, `${fact.tools} ${fact.tools === 1 ? 'ferramenta usada' : 'ferramentas usadas'}`, 'f-tools')}
         {thin(THIN.note, age === undefined ? 'nota de continuidade ainda não salva' : `nota de continuidade salva ${age}`, 'f-note')}
+        {turns.length > 0 && <Text key="f-turns" size="caption" color="subtle">{`últimas respostas: ${turns.map(h => (h ? 'pesada' : 'leve')).join(', ')}`}</Text>}
       </Box>
     </Box>
   )

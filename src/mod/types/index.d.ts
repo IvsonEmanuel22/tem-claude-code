@@ -27,8 +27,6 @@ export type Doing = { status: 'busy' | 'waiting' | 'idle'; tool?: string }
 /** Retorno curto depois de uma ação: some sozinho em alguns segundos. */
 export type Feedback = { text: string; until: number; isClean?: boolean }
 
-/** Valores da última vez, para os anéis e o selo animarem só quando mudam. */
-export type Previous = { ctx?: number; cache?: number; h5?: number; wk?: number; grade?: string; tone?: string }
 
 /** Fatos da sessão para a faixa expandida. */
 export type Facts = { branch?: string; tools: number }
@@ -45,8 +43,6 @@ declare module 'claude-code' {
       size: Shaped<BandSize>
       doing: Shaped<Doing>
       feedback: Shaped<Feedback>
-      previous: Shaped<Previous>
-      shown: Shaped<Previous>
       facts: Shaped<Facts>
       prefs: Shaped<Prefs>
       toasted: Shaped<string[]>

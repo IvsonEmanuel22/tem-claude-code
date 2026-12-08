@@ -26,10 +26,25 @@ test('fumaça só onde há cachimbo aceso', () => {
   const puffs = (pose: (typeof POSES)[number]) => snakeSvg({ pose, size: 54, animate: true }).includes('class="puff')
   expect(puffs('read')).toBe(false)
   expect(puffs('done')).toBe(false)
-  expect(puffs('wait')).toBe(false)
+  expect(puffs('wait')).toBe(true)
   expect(puffs('calm')).toBe(true)
   expect(puffs('edit')).toBe(true)
   expect(puffs('alert')).toBe(true)
+})
+
+test('a fumaça aparece mesmo sem animação (Windows com animações desligadas)', () => {
+  for (const animate of [true, false]) {
+    expect(/\.puff[^{]*\{[^}]*opacity:0/.test(snakeSvg({ pose: 'calm', size: 54, animate }))).toBe(false)
+  }
+})
+
+test('nenhuma animação de uma vez só: tudo que se mexe é em laço', () => {
+  for (const pose of POSES) {
+    const found = snakeSvg({ pose, size: 60, animate: true }).match(/animation:[a-z]+ [^;}]*/g) ?? []
+    for (const rule of found) expect(rule.includes('infinite')).toBe(true)
+  }
+  expect(ringSvg(40, 'ok').includes('animation')).toBe(false)
+  expect(gradeSvg('B', 'ok').includes('animation')).toBe(false)
 })
 
 // O app recusa (e não desenha) o Svg de mod que tenha qualquer um destes (filtro do motor, v2.1.335).
@@ -44,7 +59,7 @@ const REFUSED: [string, RegExp][] = [
 test('nenhum SVG da faixa tem o que o app recusa', () => {
   const all = [
     ...POSES.flatMap(pose => [true, false].flatMap(animate => [false, true].map(small => snakeSvg({ pose, size: 54, animate, small })))),
-    ringSvg(40, 'ok', true, 10), gradeSvg('B', 'ok', true, 'warn'),
+    ringSvg(40, 'ok'), gradeSvg('B', 'ok'),
     ...(['ok', 'ask', 'spin', 'hourglass', 'down', 'info'] as const).map(k => statusSvg(k, 'warn', true)),
     ...Object.values(THIN),
   ]
