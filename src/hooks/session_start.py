@@ -1,5 +1,6 @@
 """SessionStart hook (startup | clear | compact): inject the small core contract.
-On `compact` it also points to the project's progress notes, and on `clear` to the automatic note."""
+On `compact` it also points to the project's progress notes; on `startup` and `clear`, to the continuity
+note (STATE.md, then the automatic one), which the model reads only if the request continues that work."""
 
 import os
 import sys
@@ -7,6 +8,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from tem import config, docs, hookio, paths  # noqa: E402
+
+
+def _handoff(cwd: str, cfg: dict, source: str) -> str:
+    """Point to the continuity note (STATE.md, then the automatic one) without reading it."""
+    try:
+        from tem import handoff
+        auto = None
+        if config.is_active(cfg, "auto_note"):
+            # After /clear the note was just refreshed: point to a frozen copy.
+            auto = handoff.keep_previous(cwd, cfg) if source == "clear" else handoff.auto_note(cwd, cfg)
+        text = handoff.line(cwd, auto)
+        return "\n" + text if text else ""
+    except Exception:  # a broken project folder never costs the core contract
+        return ""
 
 
 def main() -> None:
@@ -22,12 +37,8 @@ def main() -> None:
         progress = docs.notes_dir(cwd, cfg) / "PROGRESS.md"
         if progress.exists():
             core += f"\nProject state: {progress.as_posix()} (read it only if the next step needs it)."
-    if source == "clear" and config.is_active(cfg, "auto_note"):
-        from tem import note
-        previous = note.keep_previous(cwd, cfg)
-        if previous:
-            core += (f"\nWhere the previous conversation stopped: {previous.as_posix()} "
-                     "(read it only if the user continues that work).")
+    if source in ("startup", "clear"):
+        core += _handoff(cwd, cfg, source)
     hookio.emit_context("SessionStart", core)
 
 

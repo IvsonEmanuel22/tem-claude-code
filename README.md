@@ -1,7 +1,7 @@
 # TEM · Token Efficiency Manager
 
 ![status](https://img.shields.io/badge/status-beta-orange)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.1--beta-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.2--beta-blue)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![plataforma](https://img.shields.io/badge/testado%20em-Windows-lightgrey)
@@ -52,7 +52,7 @@ Todos os estados: [tema claro](docs/images/previa-claro.png) · [tema escuro](do
 
 ### 3. Três proteções automáticas
 
-- **Nota de onde você parou:** `docs/tem/STATE-auto.md` no projeto, feita por script, sem gastar tokens. Traz o próximo passo que você escreveu, os últimos pedidos, arquivos alterados, commits e decisões. Depois do `/clear`, o Claude é avisado de onde ela está: peça "continue de onde paramos".
+- **Nota de onde você parou:** `docs/tem/STATE-auto.md` no projeto, feita por script, sem gastar tokens. Traz o próximo passo que você escreveu, os últimos pedidos, arquivos alterados, commits e decisões. Ao abrir uma conversa nova (ou depois do `/clear`), o Claude é avisado em uma linha de que a nota existe e de quando foi salva, e só a lê se o seu pedido continuar o trabalho anterior; se você mantém um `STATE.md` na raiz do projeto, ele vem primeiro. Não precisa pedir "leia a nota".
 - **Proteção de pausa cara:** se você volta depois de 55 minutos ou mais a uma conversa com 150 mil tokens ou mais, a mensagem é segurada uma vez, sem gastar tokens, com as opções. Reenviar a mesma mensagem passa.
 - **Subagentes mais baratos:** buscas e leituras simples feitas por subagentes vão para Haiku ou Sonnet, com um aviso de uma linha. Não mexe se um modelo foi pedido, se o agente é seu, se `CLAUDE_CODE_SUBAGENT_MODEL` está definido, nem sobe de modelo. A escolha é por palavras-chave: pode errar, e a qualidade no modelo menor não foi medida.
 
@@ -60,7 +60,7 @@ Todos os estados: [tema claro](docs/images/previa-claro.png) · [tema escuro](do
 
 | Hook | O que faz | Custo de contexto |
 |---|---|---|
-| `SessionStart` | Entrega ao Claude um contrato curto: economizar sem cortar raciocínio, testes ou segurança | ~200 tokens por sessão |
+| `SessionStart` | Entrega ao Claude um contrato curto: economizar sem cortar raciocínio, testes ou segurança. Se houver nota de continuidade, avisa onde está, sem ler o conteúdo | ~200 tokens por sessão, +~40 com nota |
 | `UserPromptSubmit` | Ao passar de 250 mil e de 450 mil tokens, pede ao Claude que termine a resposta recomendando `/clear` ou `/compact <o que manter>` | uma linha, uma vez por limite |
 | `PreCompact` | Orienta o resumo do `/compact` (o foco que você digitar vem primeiro) | instruções curtas |
 | `Stop` | Grava no seu computador os números de uso de cada resposta e atualiza a nota | zero |

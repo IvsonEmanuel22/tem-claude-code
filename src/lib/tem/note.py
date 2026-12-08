@@ -11,10 +11,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import config, docs, redact, transcript
-
-NAME = "STATE-auto.md"
-PREVIOUS = "STATE-auto.anterior.md"
+from . import config, docs, handoff, redact, transcript
+from .handoff import AUTO_NAME as NAME, PREVIOUS_NAME as PREVIOUS  # noqa: F401 (cold.py uses PREVIOUS)
 _SECRET_FILE = re.compile(r"(?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.npmrc|\.netrc|\.pypirc|id_(rsa|ed25519)[^/]*"
                           r"|[^/]*\.(pem|key|pfx|p12|kdbx|ppk|keystore|jks)"
                           r"|[^/]*(secret|credential|password|senha|token)[^/]*)(/|$)")
@@ -25,7 +23,7 @@ _INJECTED = re.compile(r"(?s)<(system-reminder|ide_[\w-]+)\b[^>]*>.*?</\1>")
 
 
 def path_for(cwd: str, cfg: dict) -> Path:
-    return docs.notes_dir(cwd, cfg) / NAME
+    return handoff.auto_note(cwd, cfg)
 
 
 def _clip(text: str, limit: int) -> str:
@@ -188,14 +186,3 @@ def write(event: dict, cfg: dict, force: bool = False) -> Path | None:
     tmp.write_text(text, encoding="utf-8", newline="\n")
     tmp.replace(target)
     return target
-
-
-def keep_previous(cwd: str, cfg: dict, max_age_hours: int = 24) -> Path | None:
-    """At the start of a /clear'ed session: freeze the last note under its own name."""
-    current = path_for(cwd, cfg)
-    try:
-        if time.time() - current.stat().st_mtime > max_age_hours * 3600:
-            return None
-        return Path(shutil.copy2(current, current.with_name(PREVIOUS)))
-    except OSError:
-        return None

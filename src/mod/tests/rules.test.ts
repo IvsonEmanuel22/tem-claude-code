@@ -97,7 +97,7 @@ test('sugestão de modelo pela atividade recente', () => {
   const opus = (over: Partial<Snapshot>) => pickAlert(snap({ model: 'Opus 5.5', ...over }), NOW)
   expect(opus({ turns: light })?.title).toBe('O Sonnet basta aqui')
   expect(opus({ turns: light, tokens: 30_000 })?.short).toBe('só mensagens e leituras: troque agora')
-  expect(opus({ turns: light })?.why.includes('STATE.md')).toBe(true)
+  expect(opus({ turns: light })?.why.includes('lê sozinha a nota de continuidade')).toBe(true)
   expect(opus({ turns: [true] })).toBe(undefined)
   // Depois de trocar com a conversa pequena, não reclama da memória refeita.
   expect(pickAlert(snap({ tokens: 30_000, missCauses: ['model_changed'] }), NOW)).toBe(undefined)

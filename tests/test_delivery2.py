@@ -111,8 +111,10 @@ class NoteTests(Base):
         previous = self.note.with_name("STATE-auto.anterior.md").read_text(encoding="utf-8")
         self.assertIn("trabalho antigo", previous)
         self.assertIn("assunto novo", self.note.read_text(encoding="utf-8"))
-        start = run_hook("session_start.py", {"source": "startup", "cwd": str(self.project)})
-        self.assertNotIn("STATE-auto", context_of(start))
+        # A plain new conversation points to the live note (the newest work), not to the frozen copy.
+        start = context_of(run_hook("session_start.py", {"source": "startup", "cwd": str(self.project)}))
+        self.assertIn("docs/tem/STATE-auto.md (updated", start)
+        self.assertNotIn("anterior", start)
 
     def test_toggle_and_other_end_reasons_write_nothing(self):
         write_jsonl(self.t, [user("um"), big(1)])

@@ -58,7 +58,7 @@ function modelAlert(s: Snapshot): Alert | undefined {
         : isSmall ? 'se for simples, troque agora' : 'na próxima conversa, use o Sonnet',
     why: isSmall
       ? `${reason} A conversa ainda é pequena, então trocar agora é barato.`
-      : `${reason} Como a conversa já cresceu, abra uma nova no Sonnet e peça para ler o STATE.md, se houver. Trocar no meio relê tudo sem a memória rápida.`,
+      : `${reason} Como a conversa já cresceu, abra uma nova no Sonnet: ela já lê sozinha a nota de continuidade, quando houver. Trocar no meio relê tudo sem a memória rápida.`,
     command: '/model sonnet',
     note: isSmall ? 'pode usar agora' : 'use ao abrir a próxima conversa',
   }
