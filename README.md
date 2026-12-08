@@ -30,7 +30,7 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
 - **Responsiva:** se ajusta à largura da coluna do chat (tela dividida, painéis abertos, zoom): rótulos encurtam, o chip do modelo sobe, a frase quebra linha e, bem estreita, ela vira a mínima sozinha, ainda com a cor do alerta.
 - **Linha de status** com o resumo em texto, e **aviso rápido (toast)** só quando o alerta fica vermelho.
 - **Eficiência A–E** vem da mesma gravidade que escolhe o aviso. Ela **não avalia as respostas do Claude**: mostra o quanto a conversa está gastando bem a sua cota.
-- A cobra respira, solta fumaça e muda de pose com o estado; tudo em CSS, sem gastar tokens. "Reduzir movimento" do sistema e `/tem faixa animacoes off` deixam ela parada.
+- A cobra respira, solta fumaça e muda de pose com o que o Claude faz: lupa ao ler, máquina de escrever ao editar, caixa de munição com subagentes, lápis ao escrever a resposta, balão "?" esperando seu OK, boca aberta no vermelho. Tudo em CSS, sem gastar tokens. "Reduzir movimento" do sistema e `/tem faixa animacoes off` deixam ela parada.
 
 ### 2. Alertas (um por vez, do mais caro ao menos caro)
 
@@ -239,7 +239,7 @@ Exemplos de alertas:
 - [x] **v0.1:** indicador, alertas, hooks e `/tem setup`.
 - [x] **v0.2:** nota automática, proteção de pausa cara e subagentes mais baratos.
 - [x] **v0.3:** faixa única com a Cobra Fumando, eficiência A–E, anéis, responsiva.
-- [ ] Poses da cobra por atividade (lupa ao ler, digitando ao editar…): a estrutura já existe, falta a arte.
+- [ ] Cobra: arte própria para "esperando seu OK" (continência) e uma figura pequena nova para a faixa mínima e o toast.
 - [ ] Validar tudo no uso real, com os relatos de quem testar.
 - [ ] Validar no macOS e no Linux.
 - [ ] Medir o efeito no uso real.

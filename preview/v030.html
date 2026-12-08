@@ -216,6 +216,9 @@
   .mascots .mrow figcaption { width: 150px; font-size: 12px; color: var(--subtle); align-self: center; }
   .mgroup { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--faint); }
   .size-row { display: flex; gap: 10px; align-items: flex-end; }
+  .mascots .poses { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; align-items: start; }
+  .mascots .pose { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: end; gap: 4px 10px; font-size: 11.5px; }
+  .mascots .pose b, .mascots .pose span { grid-column: 1 / -1; } .mascots .pose b { font-size: 12.5px; }
 
   /* ===== Cobra: animações só com transform/opacity (GPU). Nada de JS em loop. ===== */
   .cobra { position: relative; display: inline-block; flex: none; line-height: 0; }
@@ -321,15 +324,30 @@
   <div id="toasts"></div>
 
   <h2>7 · Mascote: a Cobra Fumando</h2>
-  <p class="note">Arte do projeto (gerada com IA a pedido do autor, licença MIT), em homenagem aos pracinhas da FEB e à expressão “a cobra vai fumar”. Faixa normal: figura <b>detalhada</b> com 54px, servida em 1x / 1,25x / 1,5x / 2x / 3x (até 162px de origem, nunca ampliada), trocando suave para a de boca aberta no vermelho. Figura simples só na mínima (26px) e no toast (30px). Ideia para depois: poses por atividade (lupa ao ler, digitando ao editar) — exigem arte nova.</p>
+  <p class="note">Arte do projeto (gerada com IA a pedido do autor, licença MIT), em homenagem aos pracinhas da FEB e à expressão “a cobra vai fumar”. Cada pose abaixo é a <b>mesma SVG do mod</b> (gerada de <code>draw.ts</code> por <code>preview/gerar_cobra.mjs</code>), em 54 e 40 px, no tema claro e no escuro. Ela leva a figura em 1x / 1,5x / 3x (54, 81 e 162 px de origem) e escolhe pela densidade da tela. Pose sem arte cai na reserva: lendo, editando, subagentes e escrevendo → trabalhando → sentinela. A figura simples (mínima e toast) continua a antiga por enquanto: em 26 px ela lê melhor que um recorte da cabeça da arte nova.</p>
   <div class="mascots" id="mascots"></div>
 </main>
 
+<script src="cobra.js"></script>
 <script>
+/* <tem-cobra pose size>: o SVG que o mod desenha (preview/cobra.js, gerado de draw.ts), num shadow DOM
+   para o <style> de uma cobra não vazar para as outras da página. Animada ou parada conforme a prévia. */
+customElements.define('tem-cobra', class extends HTMLElement {
+  connectedCallback() { this.render(); }
+  render() {
+    const m = document.getElementById('root'), moving = m.classList.contains('anim') && !m.classList.contains('reduced');
+    const small = this.hasAttribute('small'), set = small ? (moving ? 'small' : 'smallStill') : (moving ? 'anim' : 'still');
+    const n = this.getAttribute('size') || 54;
+    (this.shadowRoot || this.attachShadow({ mode: 'open' })).innerHTML =
+      COBRA[set][this.getAttribute('pose')].replace(/width="\d+" height="\d+"/, `width="${n}" height="${n}"`);
+  }
+});
+const cobraRefresh = () => document.querySelectorAll('tem-cobra').forEach(e => e.render());
 /* ===== Mascote: a Cobra Fumando (arte do projeto: PNG 2x dentro de um SVG com fumaça e pálpebra) =====
    faixa e toast: figura pequena; faixa expandida: sentinela, trocando suave para a de boca aberta.
    No mod, as imagens vão embutidas (data:) no mesmo SVG, e o CSS abaixo vai num <style> dentro dele. */
-const STATE_LABEL = { calm: 'sentinela', work: 'trabalhando', wait: 'esperando você', alert: 'a cobra vai fumar!' };
+const STATE_LABEL = { calm: 'sentinela', work: 'trabalhando', wait: 'esperando seu OK', alert: 'a cobra vai fumar!', read: 'lendo', edit: 'editando',
+  agent: 'subagentes', think: 'escrevendo a resposta', done: 'concluído' };
 const SMALL_FILES = [32, 40, 48, 56, 64, 80, 88];
 function cloud(cx, cy, r, cls) {
   return `<g class="puff ${cls}" fill="#f2dfb1" stroke="#151515" stroke-width="${r * .22}">
@@ -337,38 +355,18 @@ function cloud(cx, cy, r, cls) {
     <g stroke="none"><circle cx="${cx - r * .7}" cy="${cy + r * .25}" r="${r * .5}"/><circle cx="${cx + r * .65}" cy="${cy + r * .3}" r="${r * .56}"/></g></g>`;
 }
 const puffs = (list, group) => list.map(([x, y, r], i) => cloud(x, y, r, `p${i + 1} ${group}`)).join('');
-/* figura detalhada na faixa normal: <img> com srcset por densidade (1x/1,25x/1,5x/2x/3x), sem ampliar PNG pequeno.
-   Quadrado de 828: sentinela centrada; a de boca aberta na largura toda, alinhada embaixo. */
-const DET = [[54, 1], [68, 1.25], [81, 1.5], [108, 2], [162, 3]];
-const detSrc = k => ({ src: `mascote/detalhada-${k}-54.png`, set: DET.map(([px, x]) => `mascote/detalhada-${k}-${px}.png ${x}x`).join(', ') });
+/* figura detalhada: a mesma SVG do mod (três resoluções dentro dela, fumaça, "?", pontos e faíscas por pose) */
 function cobraDet(state, size = 54) {
-  const c = detSrc('calm'), a = detSrc('alert'), k = 1.7;
-  const pc = [[165, 70, 26 * k], [108, 50, 22 * k], [228, 30, 20 * k]], pa = [[121, 151, 41 * 1.3], [35, 187, 35 * 1.3], [217, 117, 38 * 1.3]];
-  return `<span class="cobra cobra-full det" data-state="${state}" style="width:${size}px;height:${size}px" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}"><span class="tremor"><span class="lean"><span class="breathe">
-    <img class="img-calm" src="${c.src}" srcset="${c.set}" width="${size}" height="${size}" alt="" decoding="async">
-    <img class="img-alert" src="${a.src}" srcset="${a.set}" width="${size}" height="${size}" alt="" decoding="async">
-    <svg class="smoke" viewBox="0 0 828 828" width="${size}" height="${size}" aria-hidden="true">${puffs(pc, 'pc')}${puffs(pa, 'pa')}</svg>
-    </span></span></span><span class="dots"><i></i><i></i><i></i></span>${[[-4, 4], [size - 6, 0], [size - 4, size - 14], [-2, size - 12]].map(([x, y], i) => `<span class="spark" style="left:${x}px;top:${y}px;animation-delay:${i * .15}s">✦</span>`).join('')}<i class="zl"></i><i class="zr"></i></span>`;
+  return `<span class="cobra cobra-full det" data-state="${state}" style="width:${size}px;height:${size}px" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}"><tem-cobra pose="${state}" size="${size}"></tem-cobra></span>`;
 }
-function cobra(state, size, variant) {
-  const small = (variant || (size >= 48 ? 'full' : 'mini')) === 'mini';
-  let w, h, inner;
-  if (small) {
-    w = h = 412;
-    const file = `mascote/pequena-${SMALL_FILES.find(n => n >= size * 2) || 88}.png`;
-    inner = `<image href="${file}" width="412" height="412"/>
+function cobra(state, size) {
+  // figura simples (faixa mínima e toast): ainda a antiga, mais legível em 26 px que um recorte da arte nova
+  const file = `mascote/pequena-${SMALL_FILES.find(n => n >= size * 2) || 88}.png`;
+  const inner = `<image href="${file}" width="412" height="412"/>
       <image class="lid" href="mascote/palpebra.png" x="170" y="94" width="38" height="28"/>
       ${puffs([[58, 52, 24], [22, 70, 20], [100, 30, 22]], 'pc')}${puffs([[58, 52, 30], [22, 70, 25], [100, 30, 27]], 'pa')}`;
-  } else {
-    // sentinela 682x828; a de boca aberta (477x423) entra por baixo, na mesma largura
-    w = 682; h = 828;
-    inner = `<image class="img-calm" href="mascote/sentinela-240.png" width="682" height="828"/>
-      <image class="img-alert" href="mascote/alerta-240.png" y="${828 - 605}" width="682" height="605"/>
-      ${puffs([[92, 70, 26], [40, 60, 22], [150, 40, 20]], 'pc')}${puffs([[100, 270, 34], [29, 300, 29], [179, 250, 31]], 'pa')}`;
-  }
-  const width = Math.round(size * w / h);
-  return `<span class="cobra${small ? ' cobra-mini' : ''}" data-state="${state}" style="width:${width}px;height:${size}px"><span class="tremor"><span class="lean"><span class="breathe">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${width}" height="${size}" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}">${inner}</svg>
+  return `<span class="cobra cobra-mini" data-state="${state}" style="width:${size}px;height:${size}px"><span class="tremor"><span class="lean"><span class="breathe">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 412" width="${size}" height="${size}" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}">${inner}</svg>
     </span></span></span><i class="zl"></i><i class="zr"></i></span>`;
 }
 
@@ -462,7 +460,12 @@ const A = {
   ok:    { act: 'waiting', text: 'Esperando seu OK',    ic: '!' },
 };
 /* a cobra: alerta vermelho > trabalhando > esperando (parada) > sentinela */
-const mascotOf = (d, a) => d.sev === 'crit' ? 'alert' : a.act === 'busy' ? 'work' : a.act === 'waiting' ? 'wait' : 'calm';
+const mascotOf = (d, a) => {
+  if (d.sev === 'crit') return 'alert';
+  if (a.act === 'waiting') return 'wait';
+  const k = Object.keys(A).find(x => A[x] === a);
+  return ['read', 'edit', 'agent', 'think'].includes(k) ? k : a.act === 'busy' ? 'work' : 'calm';
+};
 const phraseOf = (d, a) => d.title || a.text;
 
 function details(d, a) {
@@ -503,7 +506,7 @@ function band(d, a = A.idle, size = 'normal', opts = {}) {
   const actk = Object.keys(A).find(k => A[k] === a) || 'idle';
   return `<div class="band" data-sev="${d.sev}" data-act="${a.act}" data-actk="${actk}" data-size="${size}"${opts.id ? ` id="${opts.id}"` : ''}>
     <div class="main">
-      <span class="perch">${cobraDet(mascotOf(d, a), 54)}${cobra(mascotOf(d, a), 26, 'mini')}</span>
+      <span class="perch">${cobraDet(mascotOf(d, a), 54)}${cobra(mascotOf(d, a), 26)}</span>
       <div class="lines">
         <div class="msg"><i class="dot"></i><span class="brand">TEM</span><span class="st k-${kind}" title="${a.act === 'idle' ? '' : a.text}">${st}</span><span class="title">${phraseOf(d, a)}</span><span class="fb" hidden></span>${action}<span class="chip chip-top" title="Modelo atual">${d.model.split(' ')[0]}</span></div>
         ${meters(d)}
@@ -578,24 +581,26 @@ const rows = [
   ['session.state: waiting (permission prompt)', A.ok, 'parada, sem fumaça'],
 ];
 document.getElementById('acts').innerHTML = `<table class="acts"><tr><th>O app avisa</th><th>Frase na faixa</th><th>Cobra</th></tr>
-  ${rows.map(([ev, a, c]) => `<tr><td>${ev}</td><td><b>${a.text}</b></td><td style="display:flex;align-items:center;gap:8px">${cobra(mascotOf(S.ok, a), 30, 'mini')}${c}</td></tr>`).join('')}</table>`;
+  ${rows.map(([ev, a, c]) => `<tr><td>${ev}</td><td><b>${a.text}</b></td><td style="display:flex;align-items:center;gap:8px">${cobra(mascotOf(S.ok, a), 30)}${c}</td></tr>`).join('')}</table>`;
 
 /* ===== Toast + status line ===== */
 const dot = { ok: '🟢', warn: '🟡', orange: '🟠', crit: '🔴' };
 const statusOf = (d, a) => `${dot[d.sev]} ${d.title ? d.dTitle : a.text} · eficiência ${health(d.g).letter} · ${d.model} · conversa ${d.ctx}% · cache ${d.cache <= 0 ? 'expirou' : d.cache + ' min'} · 5h ${d.h5}% · semana ${d.wk}%`;
 document.getElementById('toasts').innerHTML =
-  `<div class="toast">${cobra('alert', 30, 'mini')}<span><b>A cobra vai fumar!</b> Cache expirou com conversa grande — copie <code>/clear</code> na faixa.</span></div>` +
+  `<div class="toast">${cobra('alert', 30)}<span><b>A cobra vai fumar!</b> Cache expirou com conversa grande — copie <code>/clear</code> na faixa.</span></div>` +
   frame('Linha de status — editando', '', statusOf(S.ok, A.edit)) +
   frame('Linha de status — atenção', '', statusOf(S.warn, A.idle));
 
 /* ===== Mascote ===== */
-const MSTATES = [['calm', 'Sentinela', 'tudo certo, parado: 1 baforada a cada ~5 s'], ['work', 'Trabalhando', 'baforadas frequentes'], ['wait', 'Esperando você', 'parada, sem fumaça'], ['alert', 'Alerta vermelho', '“A cobra vai fumar!” · boca aberta + fumaça densa']];
-document.getElementById('mascots').innerHTML = MSTATES.map(([s, t, x]) => `<figure class="mrow">
-  <figcaption><b>${t}</b><br>${x}</figcaption>
-  <div class="mgroup"><div class="size-row">${[26, 30].map(n => cobra(s, n, 'mini')).join('')}</div><span>simples · mínima 26 / toast 30px</span></div>
-  <div class="mgroup"><div class="size-row">${cobraDet(s, 54)}</div><span>faixa normal · 54px (detalhada)</span></div>
-</figure>`).join('');
-document.getElementById('logo').innerHTML = cobra('work', 40, 'mini');
+const POSES = [['calm', 'Sentinela', 'tudo certo, parado: 1 baforada a cada ~5 s'], ['work', 'Trabalhando', 'rodando comando, web e o resto: baforadas frequentes'],
+  ['read', 'Lendo', 'Read, Grep, Glob: lupa, sem cachimbo'], ['edit', 'Editando', 'Edit, Write: máquina de escrever'], ['agent', 'Subagentes', 'Agent: caixa de munição'],
+  ['think', 'Escrevendo a resposta', 'lápis e bloco + três pontos'], ['wait', 'Esperando seu OK', 'sem arte própria ainda: sentinela com um balão “?”'],
+  ['alert', 'Alerta vermelho', '“A cobra vai fumar!”: boca aberta, fumaça densa, tremor ao entrar'], ['done', 'Concluído', 'depois do /clear e em “Tudo limpo de novo”: olhos fechados, faíscas']];
+document.getElementById('mascots').innerHTML = [['light', '#faf9f5', '#5e5d59'], ['dark', '#262624', '#b7b5a9']].map(([k, bg, fg]) => `<figure class="mrow poses" style="background:${bg};color:${fg}">
+  ${POSES.map(([s, t, x]) => `<div class="pose"><tem-cobra pose="${s}" size="54"></tem-cobra><tem-cobra pose="${s}" size="40"></tem-cobra><b>${t}</b><span>${x}</span></div>`).join('')}
+</figure>`).join('') + `<figure class="mrow"><figcaption><b>Figura simples</b><br>faixa mínima 26 px e toast 30 px (a antiga, por enquanto)</figcaption>
+  <div class="size-row">${[26, 30].map(n => cobra('calm', n)).join('')}${[26, 30].map(n => cobra('alert', n)).join('')}</div></figure>`;
+document.getElementById('logo').innerHTML = cobra('work', 40);
 
 /* ===== Demonstração ao vivo (o JS aqui só troca o estado; a animação é CSS) ===== */
 const live = { d: 'ok', a: 'idle', size: ['min', 'normal', 'max'].includes(localStorage.getItem('tem-size')) ? localStorage.getItem('tem-size') : 'normal' };
@@ -626,9 +631,10 @@ function syncPick() {
   };
   document.getElementById('doclear').onclick = () => {
     live.d = 'ok'; document.querySelector('#live [data-pick="d:ok"]').click();
-    const el = document.getElementById('live-band'), c = el.querySelector('.cobra-full');
-    c.classList.remove('sparkle'); void c.offsetWidth; c.classList.add('sparkle');
+    const el = document.getElementById('live-band');
+    el.querySelector('.cobra-full').outerHTML = cobraDet('done', 54);
     flash(el, 'Tudo limpo de novo.', 4000);
+    setTimeout(() => { const c = el.querySelector('.cobra-full'); if (c.dataset.state === 'done') c.outerHTML = cobraDet(mascotOf(S[live.d], A[live.a]), 54); }, 4000);
   };
   document.getElementById('refill').onclick = () => {
     const el = document.getElementById('live-band'), m = el.querySelector('.meters'), fresh = document.createElement('div');
@@ -648,7 +654,9 @@ function syncPick() {
     el.querySelector('.act-ic')?.remove(); const ic = nb.querySelector('.act-ic'); if (ic) el.querySelector('.meters').before(ic);
     const sc = el.querySelector('.scroll'), nsc = nb.querySelector('.scroll');
     sc.replaceWith(nsc);
-    el.querySelectorAll('.cobra').forEach(c => { c.dataset.state = mascotOf(d, a); });
+    const pose = mascotOf(d, a), full = el.querySelector('.cobra-full');
+    if (full.dataset.state !== pose) full.outerHTML = cobraDet(pose, 54);
+    el.querySelectorAll('.cobra-mini').forEach(c => { c.dataset.state = pose; });
     syncPick();
   });
 })();
@@ -657,7 +665,7 @@ function syncPick() {
 (function () {
   const mq = matchMedia('(prefers-reduced-motion: reduce)'), m = document.getElementById('root'), btn = document.getElementById('motionBtn');
   let ignore = false;
-  const sync = () => { m.classList.toggle('reduced', mq.matches && !ignore); btn.hidden = !mq.matches;
+  const sync = () => { m.classList.toggle('reduced', mq.matches && !ignore); cobraRefresh(); btn.hidden = !mq.matches;
     btn.textContent = ignore ? 'Respeitar “reduzir movimento”' : 'Sistema pede menos movimento — ver animações mesmo assim'; };
   btn.onclick = () => { ignore = !ignore; sync(); }; mq.addEventListener('change', sync); sync();
 })();
@@ -669,12 +677,12 @@ const setTheme = t => { root.dataset.theme = t; document.getElementById('themeBt
   const pick = { normal: [S.ok, A.edit, 'normal'], aviso: [S.crit, A.idle, 'normal'], expandida: [S.warn, A.idle, 'max'] }[foto];
   if (!pick) return;
   main.innerHTML = `<div id="foto" style="width:${q.get('w') || 860}px">${frame('', band(pick[0], pick[1], pick[2]))}</div>`;
-  main.classList.remove('anim'); main.style.padding = '12px'; main.style.maxWidth = 'none';
+  main.classList.remove('anim'); cobraRefresh(); main.style.padding = '12px'; main.style.maxWidth = 'none';
   document.querySelector('#foto .label').remove();
 })();
 setTheme(new URLSearchParams(location.search).get('tema') === 'escuro' || (!location.search && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
 document.getElementById('themeBtn').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
-document.getElementById('animBtn').onclick = e => { main.classList.toggle('anim'); e.target.textContent = 'Animações: ' + (main.classList.contains('anim') ? 'ligadas' : 'desligadas'); };
+document.getElementById('animBtn').onclick = e => { main.classList.toggle('anim'); cobraRefresh(); e.target.textContent = 'Animações: ' + (main.classList.contains('anim') ? 'ligadas' : 'desligadas'); };
 </script>
 </body>
 </html>
