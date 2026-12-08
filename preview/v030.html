@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEM v0.3.0-beta — prévia do visual</title>
+<style>
+  :root, [data-theme="light"] {
+    --bg: #faf9f5; --surface: #ffffff; --raised: #f3f1ea; --text: #1f1e1d; --subtle: #6b6a66; --faint: #a19f98;
+    --border: #e4e1d8; --track: #e7e4dc; --accent: #c96442;
+    --ok: #2f9e5b; --warn: #b98a00; --orange: #d26a14; --crit: #cc3d32;
+    --ok-bg: #2f9e5b14; --warn-bg: #e0b10a1f; --orange-bg: #e276201c; --crit-bg: #d6463b1a;
+    --shadow: 0 1px 2px #0000000d, 0 4px 14px #00000012;
+  }
+  [data-theme="dark"] {
+    --bg: #262624; --surface: #30302e; --raised: #383835; --text: #f2f1ec; --subtle: #a8a69f; --faint: #76746e;
+    --border: #44433f; --track: #4a4945; --accent: #d97757;
+    --ok: #4cc27a; --warn: #e6bb35; --orange: #f08f45; --crit: #f0675c;
+    --ok-bg: #4cc27a14; --warn-bg: #e6bb351c; --orange-bg: #f08f451c; --crit-bg: #f0675c1f;
+    --shadow: 0 1px 2px #00000040, 0 6px 18px #00000040;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 80px; }
+  header.page { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+  header.page h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  header.page .sub { color: var(--subtle); font-size: 13px; }
+  .toggles { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggles button, .pick button { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+  .pick { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--faint); margin-bottom: 6px; }
+  .pick button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--subtle); font-weight: 600; margin: 34px 0 10px; }
+  p.note { color: var(--subtle); font-size: 13px; margin: 4px 0 12px; max-width: 780px; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--subtle); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* ---------- moldura do app (só para a prévia) ---------- */
+  .wscroll { overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; }
+  .wpair { display: flex; gap: .75rem; width: max-content; }
+  .wcase { color: var(--text); flex: none; background: var(--bg); border-radius: 14px; }
+  .wcase .frame { margin-bottom: 0; }
+  .frame { background: var(--bg); border: 1px dashed var(--border); border-radius: 14px; padding: 12px 16px 16px; margin-bottom: 14px; }
+  .frame .label { font-size: 12px; color: var(--faint); }
+  .chat { color: var(--faint); font-size: 12.5px; padding: 4px 6px 0; }
+  .prompt { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 12px 14px 10px; box-shadow: var(--shadow); }
+  .prompt .ph { color: var(--faint); }
+  .prompt .row { display: flex; justify-content: space-between; margin-top: 18px; color: var(--faint); font-size: 12px; }
+  .statusline { font-size: 12px; color: var(--subtle); margin-top: 6px; padding-left: 4px; font-family: ui-monospace, Consolas, monospace; }
+
+  /* ---------- a faixa: um componente, três tamanhos ---------- */
+  .band { --sev: var(--ok); --sev-bg: transparent; position: relative; margin: .5rem .375rem; border-radius: .75rem; container: band / inline-size; min-width: 0; border: 1px solid var(--border); background: var(--surface); border-left: 3px solid var(--sev); transition: margin-top .3s ease; }
+  .band[data-sev="ok"] { border-left-color: var(--border); }
+  .band[data-sev="warn"] { --sev: var(--warn); --sev-bg: var(--warn-bg); }
+  .band[data-sev="orange"] { --sev: var(--orange); --sev-bg: var(--orange-bg); }
+  .band[data-sev="crit"] { --sev: var(--crit); --sev-bg: var(--crit-bg); }
+  .band .main { display: flex; align-items: center; gap: .875rem; padding: .8125rem 1rem .8125rem .875rem; min-height: 5rem; box-sizing: border-box; background: var(--sev-bg); border-radius: 0 9px 9px 0; transition: min-height .3s ease, padding .3s ease; }
+  .band .perch { position: relative; flex: none; width: 4rem; height: 3.375rem; display: grid; place-items: center; transition: width .3s ease, height .3s ease; }
+  .band .perch .cobra-mini { display: none; }
+  .band[data-size="min"] .perch .cobra-full { display: none; }
+  .band[data-size="min"] .perch .cobra-mini { display: inline-block; }
+  .band .lines { display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1 1 auto; }
+  .band .msg { display: flex; align-items: center; gap: .5rem; min-width: 0; font-size: .875rem; }
+  .band .brand { font-weight: 600; font-size: .9375rem; letter-spacing: .03em; flex: none; }
+  .band .st { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; font-size: 10px; font-weight: 800; line-height: 1; color: #fff; background: var(--sev); }
+  [data-theme="dark"] .band .st { color: #1d1c1a; }
+  .band[data-act="busy"] .st { background: transparent; border: 2px solid var(--track); border-top-color: var(--accent); }
+  main.anim:not(.reduced) .band[data-act="busy"] .st { animation: st-spin 1s linear infinite; }
+  @keyframes st-spin { to { transform: rotate(360deg); } }
+  .band[data-act="waiting"] .st { background: var(--orange); }
+  .band .st.k-hourglass { background: var(--orange); } .band .st.k-down { background: var(--crit); } .band .st.k-ok { background: var(--ok); }
+  .band .title em { font-style: normal; font-weight: 800; color: var(--crit); }
+  .band .fb { color: var(--ok); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .band .fb[hidden] { display: none; }
+  .cobra .spark { position: absolute; font-size: 12px; color: #e6bb35; opacity: 0; pointer-events: none; }
+  main.anim:not(.reduced) .cobra.sparkle .spark { animation: sp 1.1s ease-out 1 both; }
+  @keyframes sp { 0% { opacity: 0; transform: scale(.3); } 40% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(.6) rotate(40deg); } }
+  .cobra .dots { position: absolute; top: -6px; right: -4px; display: none; gap: 2px; }
+  .band[data-actk="think"] .cobra-full .dots { display: flex; }
+  .cobra .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--faint); opacity: .5; }
+  main.anim:not(.reduced) .cobra .dots i { animation: dt 1.2s ease-in-out infinite; }
+  .cobra .dots i:nth-child(2) { animation-delay: .2s !important; } .cobra .dots i:nth-child(3) { animation-delay: .4s !important; }
+  @keyframes dt { 0%, 100% { opacity: .2; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+  /* anéis finos do andar 2: arco proporcional (pathLength=100), cor pelo nível */
+  .ring { flex: none; transform: rotate(-90deg); }
+  .ring .bg { stroke: var(--track); }
+  .ring .arc { transition: stroke-dashoffset .6s ease, stroke .6s ease; }
+  @keyframes ring-fill { from { stroke-dashoffset: 100; } }
+  main.anim:not(.reduced) .ring .arc { animation: ring-fill .7s ease-out backwards; }
+  main:not(.anim) .ring .arc, main.reduced .ring .arc { transition: none; animation: none; }
+  .grade { display: inline-grid; place-items: center; border-radius: 4px; font-weight: 800; color: #fff; flex: none; line-height: 1; }
+  [data-theme="dark"] .grade { color: #1d1c1a; }
+  .band .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sev); flex: none; display: none; }
+  .band .title { font-weight: 600; overflow: hidden; color: var(--sev); min-width: 0; flex: 1 1 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; }
+  .band .title[hidden] { display: none; }
+  .band[data-sev="ok"] .title { font-weight: 500; color: var(--subtle); }
+  .band[data-sev="ok"][data-act="busy"] .title, .band[data-sev="ok"][data-act="waiting"] .title { color: var(--text); }
+  .band .act-ic { flex: none; width: 14px; text-align: center; color: var(--faint); font-size: 12px; }
+  .band .meters { display: flex; align-items: center; gap: 22px; min-width: 0; white-space: nowrap; transition: gap .2s ease; }
+  .band .lb[data-s] { display: inline; } .band .lb[data-s]::after { content: attr(data-s); display: none; }
+  .band .chip-top { display: none; }
+  /* Responsiva pela largura da FAIXA (container query), não da janela: split view, painéis abertos e zoom do app mudam a coluna do chat.
+     ≥ 900px completa · 700–900 espaço 14px e rótulos curtos · 520–700 chip sobe e medidores ficam ícone + número (nome no title)
+     · < 520 cobra 40px, frase quebra linha, botão embaixo da frase · < 380 vira a mínima sozinha, mantendo a cor do alerta. */
+  .band .meters .chip { margin-left: 0; }
+  .band .msg .btn { padding: .1875rem .625rem; line-height: 1.35; }
+  .band .meters { flex-wrap: wrap; row-gap: .375rem; }
+  @container band (max-width: 900px) {
+    .band .meters { gap: .875rem; }
+    .band .lb[data-s] { font-size: 0; } .band .lb[data-s]::after { display: inline; font-size: .78125rem; }
+  }
+  @container band (max-width: 700px) {
+    .band .meters .chip { display: none; } .band .chip-top { display: inline-block; }
+    .band .meter .lb, .band .meter .lb[data-s]::after { display: none; }
+  }
+  @container band (max-width: 520px) {
+    .band .main { padding: .625rem .75rem; gap: .625rem; min-height: 0; }
+    .band .perch { width: 2.75rem; height: 2.5rem; }
+    .band .perch .cobra-full { transform: scale(.74); transform-origin: center; }
+    .band .msg { flex-wrap: wrap; row-gap: .375rem; }
+    .band .perch, .band .ctl { align-self: flex-start; }
+    .band .msg .btn { order: 9; }
+    .band .msg .btnrow { flex-basis: 100%; order: 8; height: 0; }
+    .band .meters { gap: .625rem; }
+  }
+  @container band (max-width: 380px) {
+    .band .main { min-height: 2rem; padding: .1875rem .5rem; gap: .5rem; }
+    .band .perch { width: 1.75rem; height: 1.625rem; }
+    .band .perch .cobra-full { display: none; } .band .perch .cobra-mini { display: inline-block; }
+    .band .dot { display: block; } .band .brand, .band .st, .band .chip-top, .band .meters, .band .msg .btnrow { display: none; }
+    .band .title { -webkit-line-clamp: 1; font-size: .8125rem; flex: 1 1 0; }
+    .band .perch, .band .ctl { align-self: center; }
+    .band:not([data-sev="crit"]) .msg .btn { display: none; }
+    .band .msg { flex-wrap: nowrap; }
+    .band .ctl .icon-btn { width: 1.375rem; height: 1.375rem; }
+  }
+  .band .chip { font-size: .78125rem; padding: .0625rem .5625rem; flex: none; }
+  .meter { display: flex; align-items: center; gap: .375rem; font-size: .78125rem; border-radius: 999px; padding: .0625rem .375rem; margin: 0 -.375rem; transition: background .15s; position: relative; color: var(--subtle); white-space: nowrap; }
+  .band .meter b { font-size: .84375rem; font-weight: 700; }
+  .band .meter:hover { background: var(--raised); }
+  .band .meter .tip { display: none; position: absolute; left: 0; bottom: calc(100% + .375rem); z-index: 5; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: .5rem; padding: .375rem .5rem; font-size: .75rem; white-space: nowrap; }
+  .band .meter:hover .tip { display: block; }
+  .meter b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text); white-space: nowrap; }
+  .sep { width: 1px; height: 18px; background: var(--border); }
+  .btn { font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 8px; padding: 4px 10px; border: 1px solid transparent; background: var(--sev); color: #fff; cursor: pointer; white-space: nowrap; flex: none; }
+  .band[data-sev="ok"] .btn { background: var(--accent); }
+  [data-theme="dark"] .btn { color: #1d1c1a; }
+  .btn code { font-size: 12px; }
+  .ctl { display: flex; gap: 6px; flex: none; align-self: center; margin-left: auto; }
+  .icon-btn { font: inherit; width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--subtle); cursor: pointer; display: grid; place-items: center; font-size: 13px; line-height: 1; transition: transform .3s ease; }
+  .icon-btn:hover { background: var(--raised); color: var(--text); }
+  .band .exp { font-size: 15px; }
+  .band[data-size="max"] .exp { transform: rotate(180deg); }
+
+  /* mínima: uma linha fina, cobra menor, ponto de cor; no vermelho o ponto pulsa */
+  .band[data-size="min"] { margin-top: 8px; }
+  .band[data-size="min"] .main { min-height: 32px; padding: 3px 8px 3px 8px; gap: 8px; }
+  .band[data-size="min"] .perch { width: 28px; height: 26px; }
+  .band[data-size="min"] .dot { display: block; }
+  .band[data-size="min"] .brand, .band[data-size="min"] .st, .band[data-size="min"] .chip-top { display: none; }
+  .band[data-size="min"] .msg, .band[data-size="min"] .title { font-size: 13px; }
+  .band[data-size="min"] .meters { display: none; }
+  .band[data-size="min"]:not([data-sev="crit"]) .msg .btn { display: none; }
+  .band[data-size="min"] .btn { padding: 1px 8px; font-size: 12px; }
+  .band[data-size="min"] .icon-btn { width: 22px; height: 22px; font-size: 12px; }
+  @keyframes dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+  main.anim:not(.reduced) .band[data-sev="crit"] .dot { animation: dot-pulse 1.4s ease-in-out infinite; }
+
+  /* expandida: desdobra embaixo o que era o painel; altura máxima com rolagem interna */
+  .band .more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .band[data-size="max"] .more { grid-template-rows: 1fr; }
+  .band .more > div { overflow: hidden; }
+  .band .more .scroll { max-height: min(46vh, 380px); overflow: auto; border-top: 1px solid var(--border); padding: 12px 14px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; opacity: 0; transition: opacity .25s ease .05s; }
+  .band[data-size="max"] .more .scroll { opacity: 1; }
+  .more h4 { margin: 0 0 6px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); font-weight: 600; }
+  .more .span2 { grid-column: 1 / -1; }
+  .more p { margin: 0 0 8px; color: var(--subtle); }
+  .more .alert-box { display: block; }
+  .more .alert-box h3 { margin: 0 0 4px; font-size: 14.5px; color: var(--sev); }
+  .band[data-sev="ok"] .more .alert-box h3 { color: var(--text); }
+  .cmd { display: inline-flex; align-items: center; gap: 8px; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px 4px 10px; flex-wrap: wrap; }
+  .cmd code { color: var(--accent); }
+  .cmd .small { font-size: 11.5px; color: var(--faint); }
+  .gauges { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .signals { list-style: none; margin: 0; padding: 0; font-size: 12.5px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; }
+  .signals li { display: flex; gap: 8px; align-items: baseline; color: var(--subtle); }
+  .signals li b { color: var(--text); font-weight: 500; }
+  .signals .mk { flex: none; width: 14px; text-align: center; font-weight: 800; }
+  .gauge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1px; }
+  .gauge .n { font-weight: 650; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .gauge .l { font-size: 11.5px; color: var(--subtle); }
+  .gauge .x { font-size: 11px; color: var(--faint); }
+  .turns { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+  .turns li { display: flex; gap: 8px; padding: 2px 0; color: var(--subtle); }
+  .turns li b { color: var(--text); font-weight: 500; }
+  .turns .t { color: var(--faint); font-variant-numeric: tabular-nums; width: 38px; flex: none; }
+  .tag { font-size: 10.5px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--border); color: var(--faint); }
+  .prefs label { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 3px 0; }
+  .links { display: flex; gap: 14px; margin-top: 6px; font-size: 12.5px; flex-wrap: wrap; }
+  .links a { color: var(--subtle); text-decoration: none; border-bottom: 1px dotted var(--faint); cursor: pointer; }
+  .more .facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-size: .75rem; color: var(--subtle); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+  .kv span:nth-child(odd) { color: var(--subtle); }
+
+  /* ---------- toast e tabela de atividades ---------- */
+  .toast { display: inline-flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--crit); border-radius: 10px; padding: 8px 12px; box-shadow: var(--shadow); margin-bottom: 12px; }
+  table.acts { border-collapse: collapse; font-size: 12.5px; width: 100%; max-width: 820px; }
+  table.acts th, table.acts td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  table.acts th { color: var(--faint); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+  table.acts td:first-child { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--subtle); }
+
+  /* ---------- mascote ---------- */
+  .mascots { display: flex; flex-direction: column; gap: 18px; }
+  .mascots .mrow { margin: 0; display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .mascots .mrow figcaption { width: 150px; font-size: 12px; color: var(--subtle); align-self: center; }
+  .mgroup { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--faint); }
+  .size-row { display: flex; gap: 10px; align-items: flex-end; }
+
+  /* ===== Cobra: animações só com transform/opacity (GPU). Nada de JS em loop. ===== */
+  .cobra { position: relative; display: inline-block; flex: none; line-height: 0; }
+  .cobra .tremor, .cobra .lean, .cobra .breathe { display: block; transform-origin: 50% 100%; }
+  .cobra svg { display: block; overflow: visible; }
+  /* detalhada: duas <img> empilhadas (troca suave) + SVG só com a fumaça por cima; suavização padrão do navegador */
+  .cobra.det .breathe { position: relative; width: 100%; height: 100%; }
+  .cobra.det img, .cobra.det .smoke { position: absolute; inset: 0; display: block; }
+  .cobra .zl, .cobra .zr { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 1; }
+  .cobra .zl { left: 0; } .cobra .zr { right: 0; }
+  .cobra .lean { transition: transform .35s ease; }
+  .cobra .puff, .cobra .lid { opacity: 0; }
+  .cobra .puff { transform-box: fill-box; transform-origin: center; }
+  .cobra .img-calm, .cobra .img-alert { transition: opacity .5s ease; }
+  .cobra .img-alert { opacity: 0; }
+  .cobra[data-state="alert"] .img-alert { opacity: 1; }
+  .cobra[data-state="alert"] .img-calm { opacity: 0; }
+  .cobra[data-state="alert"] .pc, .cobra:not([data-state="alert"]) .pa { display: none; }
+  @keyframes c-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  @keyframes c-puff { 0% { opacity: 0; transform: translate(0, 40%) scale(.5); } 12% { opacity: 1; } 60% { opacity: 0; transform: translate(-25%, -170%) scale(1.1); } 100% { opacity: 0; } }
+  @keyframes c-puff-dense { 0% { opacity: 0; transform: translate(0, 30%) scale(.6); } 15% { opacity: 1; } 85% { opacity: 0; transform: translate(-30%, -190%) scale(1.45); } 100% { opacity: 0; } }
+  @keyframes c-blink { 0%, 100% { opacity: 0; } 40% { opacity: 1; } 40.9% { opacity: 0; } 88% { opacity: 1; } 88.9% { opacity: 0; } }
+  @keyframes c-shake { 0%, 100% { transform: none; } 15% { transform: translateX(-2px) rotate(-3deg); } 30% { transform: translateX(2px) rotate(3deg); } 45% { transform: translateX(-2px) rotate(-2deg); } 60% { transform: translateX(1px) rotate(1.5deg); } 75% { transform: translateX(-1px); } }
+  /* .reduced = o sistema pediu menos movimento (no mod: surface.isMotionReduced) */
+  main.anim:not(.reduced) .cobra .breathe { animation: c-breathe 4s ease-in-out infinite; }
+  main.anim:not(.reduced) .cobra:has(.zl:hover) .lean { transform: rotate(-5deg); }
+  main.anim:not(.reduced) .cobra:has(.zr:hover) .lean { transform: rotate(5deg); }
+  main.anim:not(.reduced) .cobra .lid { animation: c-blink 15s step-end infinite; }
+  main.anim:not(.reduced) .cobra[data-state="calm"] .p1 { animation: c-puff 5s ease-out infinite; }
+  main.anim:not(.reduced) .cobra[data-state="work"] .puff { animation: c-puff 3s ease-out infinite; }
+  main.anim:not(.reduced) .cobra[data-state="work"] .p2 { animation-delay: 1s; } main.anim:not(.reduced) .cobra[data-state="work"] .p3 { animation-delay: 2s; }
+  main.anim:not(.reduced) .cobra[data-state="alert"] .puff { animation: c-puff-dense 1.5s ease-out infinite; }
+  main.anim:not(.reduced) .cobra[data-state="alert"] .p2 { animation-delay: .5s; } main.anim:not(.reduced) .cobra[data-state="alert"] .p3 { animation-delay: 1s; }
+  /* tremor: roda uma vez quando o estado vira alerta, não em loop */
+  main.anim:not(.reduced) .cobra[data-state="alert"] .tremor { animation: c-shake .6s ease-in-out 1; }
+  /* animações desligadas (botão ou sistema): cobra parada na pose sentinela */
+  main:not(.anim) .cobra .img-alert { opacity: 0; } main:not(.anim) .cobra .img-calm { opacity: 1; }
+  main.reduced .cobra .img-alert { opacity: 0; } main.reduced .cobra .img-calm { opacity: 1; }
+
+
+</style>
+</head>
+<body>
+<main id="root" class="anim">
+  <header class="page">
+    <span id="logo"></span>
+    <div>
+      <h1>TEM v0.3.0-beta — prévia do visual</h1>
+      <div class="sub">Uma faixa só, acima da caixa de mensagem, em três tamanhos. O painel separado saiu: <code>/tem-painel</code> abre a faixa já expandida. Números de exemplo.</div>
+    </div>
+    <div class="toggles">
+      <button id="themeBtn">Tema escuro</button>
+      <button id="animBtn" title="Simula /tem faixa animacoes off">Animações: ligadas</button>
+      <button id="motionBtn" hidden></button>
+    </div>
+  </header>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>tudo certo</span>
+    <span><i style="background:var(--warn)"></i>atenção (dica de economia)</span>
+    <span><i style="background:var(--orange)"></i>agir em breve</span>
+    <span><i style="background:var(--crit)"></i>crítico — “a cobra vai fumar!”</span>
+  </div>
+
+  <h2>0 · Ao vivo: tamanho, aviso e atividade</h2>
+  <p class="note">Use <b>–</b> / <b>+</b> e <b>▾</b> na própria faixa (ou os botões abaixo). O tamanho escolhido fica salvo, como o mod fará entre sessões. Troque o aviso e a atividade para ver a frase, a fumaça e a troca suave; ao entrar no vermelho a cobra treme uma vez.</p>
+  <div id="live"></div>
+
+  <h2>1 · Normal (padrão)</h2>
+  <p class="note">Dois andares com respiro (~80px de altura, 13px em cima e embaixo, 16px nas laterais). A cobra <b>detalhada</b> fica numa coluna própria de 64px, com 54px de altura, centrada, sem encostar nas bordas. Linha 1: <b>TEM</b>, o ícone de status e a frase (com o botão de copiar, se houver aviso). Linha 2: [selo] eficiência · ◔ conversa · ◔ cache · ◔ 5h · ◔ semana e o modelo num chip. Cada anel fino enche como uma barra circular, proporcional ao valor (no cache: minutos que faltam, de 60); a cor segue o nível. Ao abrir, os anéis enchem do zero uma vez; quando o valor muda, o arco anima até o novo (0,6 s). Com “reduzir movimento”, vai direto ao valor. O número que explica o aviso ganha cor. Todos os medidores ficam sempre visíveis. Se faltar largura, a ordem é: 1) o espaço entre medidores cai de 22 para 14px; 2) os rótulos encurtam (efic., conv., sem.); 3) o chip do modelo sobe para a linha 1. Nenhum medidor some.</p>
+  <div id="normals"></div>
+  <h2>1b · Responsiva: a largura da coluna do chat manda</h2>
+  <p class="note">No app a coluna do chat muda muito (tela dividida, painéis abertos, barra lateral, zoom). A faixa responde à <b>própria largura</b> (container query), não à da janela: ≥ 900px completa · 700–900 espaço menor e rótulos curtos · 520–700 o chip sobe e os medidores ficam anel + número (o nome aparece ao passar o mouse) · &lt; 520 cobra menor, a frase quebra linha e o botão vai para baixo dela · &lt; 380 vira a mínima sozinha, ainda com a cor do alerta. Nada transborda nem rola para o lado.</p>
+  <div class="pick">Largura da coluna: <input id="wslider" type="range" min="320" max="1400" value="760" step="10" style="width:min(32rem,70vw)"> <b id="wval">760px</b></div>
+  <div class="wscroll"><div id="wlive" style="width:760px"></div></div>
+  <div id="widths"></div>
+
+  <h2>2 · Mínima (uma linha fina)</h2>
+  <p class="note">Cobra pequena, frase e um ponto de cor. No vermelho a faixa continua tingida, o ponto pulsa e o botão de copiar fica.</p>
+  <div id="mins"></div>
+
+  <h2>3 · Expandida (▾) — no lugar do painel</h2>
+  <p class="note"><b>Eficiência (A–E)</b> vem da gravidade 0–7 que o TEM já calcula para escolher o aviso: 0 = A · 1–2 = B · 3 = C · 4–5 = D · 6–7 = E. O número ao lado é a mesma gravidade numa escala de 0 a 100 (100 = nada a melhorar). Ela não avalia as respostas: mostra o quanto a conversa está gastando bem a cota. A expandida lista os sinais que pesaram.</p>
+  <p class="note">Sem cobra aqui: ela fica só na faixa principal. Só explicações: por que o aviso, por que a eficiência, quando cada limite renova, a nota de continuidade e as últimas respostas. Os números já estão na faixa normal; opções não ficam aqui. Tem altura máxima (46% da janela, até 380px) com rolagem interna, para nunca empurrar a caixa de mensagem para fora da tela.</p>
+  <div id="maxes"></div>
+
+  <h2>4 · Configuração fica fora da faixa</h2>
+  <p class="note">Na faixa ficam só <b>▾</b> (expandir/recolher), <b>–/+</b> (encolher) e o botão de copiar. As opções seguem o padrão que o TEM já usa: subcomandos do <code>/tem</code> (o mesmo <code>tem.py</code> do terminal), gravados em <code>~/.claude/tem/config.json</code>, como hoje <code>/tem module &lt;nome&gt; off</code> e <code>/tem report-mode</code>. Proposta para a fase 2:</p>
+  <table class="acts" style="margin-bottom:6px">
+    <tr><th>Comando</th><th>O que faz</th><th>Grava em config.json</th></tr>
+    <tr><td>/tem faixa animacoes off · on</td><td>Para a cobra na pose sentinela (o “reduzir movimento” do sistema já faz isso sozinho)</td><td><code>"faixa": {"animacoes": false}</code></td></tr>
+    <tr><td>/tem faixa tamanho minima · normal</td><td>Tamanho com que a faixa abre (o –/+ também lembra a última escolha)</td><td><code>"faixa": {"tamanho": "minima"}</code></td></tr>
+    <tr><td>/tem faixa aviso &lt;nome&gt; off · on</td><td>Silencia um tipo de aviso (<code>opus</code>, <code>compact</code>, <code>topic</code>, <code>broken</code>, <code>week</code>, <code>cold</code>), no lugar do antigo “fechar”</td><td><code>"faixa": {"avisos": {"opus": false}}</code></td></tr>
+    <tr><td>/tem status</td><td>Já existe: passa a mostrar também as opções da faixa</td><td>—</td></tr>
+  </table>
+  <p class="note">O botão “Animações” no topo desta página só simula <code>/tem faixa animacoes off</code>.</p>
+
+  <h2>5 · A frase acompanha o que o Claude está fazendo</h2>
+  <p class="note">O mod recebe do app o estado da sessão (<code>session.state</code>: ocupado, esperando você ou parado) e o nome de cada ferramenta antes de rodar (<code>tool.call</code>). Sem aviso, a frase mostra a atividade; com aviso, o aviso tem prioridade e a atividade fica no ícone ao lado.</p>
+  <div id="acts"></div>
+
+  <h2>6 · Toast e linha de status</h2>
+  <p class="note">O toast só aparece ao <b>entrar</b> no vermelho, uma vez por evento. A linha de status abaixo da caixa repete o essencial em texto.</p>
+  <div id="toasts"></div>
+
+  <h2>7 · Mascote: a Cobra Fumando</h2>
+  <p class="note">Arte do projeto (gerada com IA a pedido do autor, licença MIT), em homenagem aos pracinhas da FEB e à expressão “a cobra vai fumar”. Faixa normal: figura <b>detalhada</b> com 54px, servida em 1x / 1,25x / 1,5x / 2x / 3x (até 162px de origem, nunca ampliada), trocando suave para a de boca aberta no vermelho. Figura simples só na mínima (26px) e no toast (30px). Ideia para depois: poses por atividade (lupa ao ler, digitando ao editar) — exigem arte nova.</p>
+  <div class="mascots" id="mascots"></div>
+</main>
+
+<script>
+/* ===== Mascote: a Cobra Fumando (arte do projeto: PNG 2x dentro de um SVG com fumaça e pálpebra) =====
+   faixa e toast: figura pequena; faixa expandida: sentinela, trocando suave para a de boca aberta.
+   No mod, as imagens vão embutidas (data:) no mesmo SVG, e o CSS abaixo vai num <style> dentro dele. */
+const STATE_LABEL = { calm: 'sentinela', work: 'trabalhando', wait: 'esperando você', alert: 'a cobra vai fumar!' };
+const SMALL_FILES = [32, 40, 48, 56, 64, 80, 88];
+function cloud(cx, cy, r, cls) {
+  return `<g class="puff ${cls}" fill="#f2dfb1" stroke="#151515" stroke-width="${r * .22}">
+    <circle cx="${cx - r * .7}" cy="${cy + r * .25}" r="${r * .62}"/><circle cx="${cx + r * .65}" cy="${cy + r * .3}" r="${r * .68}"/><circle cx="${cx}" cy="${cy - r * .2}" r="${r * .9}"/>
+    <g stroke="none"><circle cx="${cx - r * .7}" cy="${cy + r * .25}" r="${r * .5}"/><circle cx="${cx + r * .65}" cy="${cy + r * .3}" r="${r * .56}"/></g></g>`;
+}
+const puffs = (list, group) => list.map(([x, y, r], i) => cloud(x, y, r, `p${i + 1} ${group}`)).join('');
+/* figura detalhada na faixa normal: <img> com srcset por densidade (1x/1,25x/1,5x/2x/3x), sem ampliar PNG pequeno.
+   Quadrado de 828: sentinela centrada; a de boca aberta na largura toda, alinhada embaixo. */
+const DET = [[54, 1], [68, 1.25], [81, 1.5], [108, 2], [162, 3]];
+const detSrc = k => ({ src: `mascote/detalhada-${k}-54.png`, set: DET.map(([px, x]) => `mascote/detalhada-${k}-${px}.png ${x}x`).join(', ') });
+function cobraDet(state, size = 54) {
+  const c = detSrc('calm'), a = detSrc('alert'), k = 1.7;
+  const pc = [[165, 70, 26 * k], [108, 50, 22 * k], [228, 30, 20 * k]], pa = [[121, 151, 41 * 1.3], [35, 187, 35 * 1.3], [217, 117, 38 * 1.3]];
+  return `<span class="cobra cobra-full det" data-state="${state}" style="width:${size}px;height:${size}px" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}"><span class="tremor"><span class="lean"><span class="breathe">
+    <img class="img-calm" src="${c.src}" srcset="${c.set}" width="${size}" height="${size}" alt="" decoding="async">
+    <img class="img-alert" src="${a.src}" srcset="${a.set}" width="${size}" height="${size}" alt="" decoding="async">
+    <svg class="smoke" viewBox="0 0 828 828" width="${size}" height="${size}" aria-hidden="true">${puffs(pc, 'pc')}${puffs(pa, 'pa')}</svg>
+    </span></span></span><span class="dots"><i></i><i></i><i></i></span>${[[-4, 4], [size - 6, 0], [size - 4, size - 14], [-2, size - 12]].map(([x, y], i) => `<span class="spark" style="left:${x}px;top:${y}px;animation-delay:${i * .15}s">✦</span>`).join('')}<i class="zl"></i><i class="zr"></i></span>`;
+}
+function cobra(state, size, variant) {
+  const small = (variant || (size >= 48 ? 'full' : 'mini')) === 'mini';
+  let w, h, inner;
+  if (small) {
+    w = h = 412;
+    const file = `mascote/pequena-${SMALL_FILES.find(n => n >= size * 2) || 88}.png`;
+    inner = `<image href="${file}" width="412" height="412"/>
+      <image class="lid" href="mascote/palpebra.png" x="170" y="94" width="38" height="28"/>
+      ${puffs([[58, 52, 24], [22, 70, 20], [100, 30, 22]], 'pc')}${puffs([[58, 52, 30], [22, 70, 25], [100, 30, 27]], 'pa')}`;
+  } else {
+    // sentinela 682x828; a de boca aberta (477x423) entra por baixo, na mesma largura
+    w = 682; h = 828;
+    inner = `<image class="img-calm" href="mascote/sentinela-240.png" width="682" height="828"/>
+      <image class="img-alert" href="mascote/alerta-240.png" y="${828 - 605}" width="682" height="605"/>
+      ${puffs([[92, 70, 26], [40, 60, 22], [150, 40, 20]], 'pc')}${puffs([[100, 270, 34], [29, 300, 29], [179, 250, 31]], 'pa')}`;
+  }
+  const width = Math.round(size * w / h);
+  return `<span class="cobra${small ? ' cobra-mini' : ''}" data-state="${state}" style="width:${width}px;height:${size}px"><span class="tremor"><span class="lean"><span class="breathe">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${width}" height="${size}" role="img" aria-label="Cobra Fumando: ${STATE_LABEL[state]}">${inner}</svg>
+    </span></span></span><i class="zl"></i><i class="zr"></i></span>`;
+}
+
+
+/* ===== Medidores ===== */
+const C = { ok: 'var(--ok)', warn: 'var(--warn)', orange: 'var(--orange)', crit: 'var(--crit)' };
+const sevOf = p => p >= 90 ? 'crit' : p >= 75 ? 'orange' : p >= 60 ? 'warn' : 'ok';
+function ring(pct, color, size = 16, stroke = 2.6) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, pct / 100));
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true" style="flex:none">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--track)" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
+      stroke-dasharray="${c*f} ${c}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`;
+}
+const ctxSev = d => d.ctx >= 100 ? 'orange' : sevOf(d.ctx);
+const cacheSev = d => d.cache <= 0 ? 'crit' : d.cache <= 5 ? 'orange' : 'ok';
+/* conversa = tamanho sobre o ideal do TEM (250 mil); cache = minutos que faltam de 60 */
+/* anel fino: fundo claro + arco colorido; dashoffset = 100 − % (o que anima) */
+const miniRing = (pct, color) => {
+  const f = Math.max(0, Math.min(100, pct));
+  return `<svg class="ring" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <circle class="bg" cx="7" cy="7" r="6" fill="none" stroke-width="2"/>
+    <circle class="arc" cx="7" cy="7" r="6" fill="none" stroke-width="2" stroke-linecap="round" pathLength="100"
+      stroke-dasharray="100" stroke-dashoffset="${(100 - f).toFixed(1)}" stroke="${color}"/></svg>`;
+};
+function meters(d) {
+  // andar 2: [selo] eficiência · ◔ conversa · ◔ cache · ◔ 5h · ◔ semana · modelo
+  const h = health(d.g), hot = k => (d.focus || []).includes(k);
+  const lb = (full, short) => `<span class="lb"${short ? ` data-s="${short}"` : ''}>${full}</span>`;
+  const m = (k, pct, val, label, sev, tip) => {
+    const color = C[sev === 'ok' && hot(k) ? d.sev : sev];
+    return `<span class="meter" data-k="${k}" aria-label="${tip}">${miniRing(pct, C[sev])}<b style="${sev !== 'ok' || hot(k) ? `color:${color}` : ''}">${val}</b>${label}<span class="tip">${tip}</span></span>`;
+  };
+  return `<div class="meters">
+    <span class="meter" title="Eficiência ${h.letter}: o quanto a conversa está gastando bem a cota (não é nota das respostas)">${gradeBox(h)}<b>${h.score}</b>${lb('eficiência', 'efic.')}</span>
+    ${m('ctx', d.ctx, d.ctx + '%', lb('conversa', 'conv.'), ctxSev(d), `Tamanho da conversa: ${d.ctxTxt} de 250 mil (o ideal do TEM)`)}
+    ${m('cache', Math.max(0, d.cache) / 60 * 100, d.cache <= 0 ? 'expirou' : d.cache + ' min', '<span class="lb xs-hide">cache</span>', cacheSev(d), 'Memória rápida (cache de 1h): minutos que faltam, de 60')}
+    ${m('h5', d.h5, d.h5 + '%', lb('5h'), sevOf(d.h5), 'Limite das últimas 5 horas')}
+    ${m('wk', d.wk, d.wk + '%', lb('semana', 'sem.'), sevOf(d.wk), 'Limite da semana')}
+    <span class="chip" title="Modelo atual" style="${hot('model') ? `border-color:${C[d.sev]};color:${C[d.sev]}` : ''}">${lb(d.model, d.model.split(' ')[0])}</span>
+  </div>`;
+}
+/* muda os números sem redesenhar: o arco anima até o novo valor */
+function updateMeters(el, d) {
+  const fresh = document.createElement('div'); fresh.innerHTML = meters(d);
+  fresh.querySelectorAll('.meter[data-k]').forEach(nm => {
+    const om = el.querySelector(`.meter[data-k="${nm.dataset.k}"]`); if (!om) return;
+    const na = nm.querySelector('.arc'), oa = om.querySelector('.arc');
+    oa.style.animation = 'none';
+    oa.setAttribute('stroke-dashoffset', na.getAttribute('stroke-dashoffset')); oa.setAttribute('stroke', na.getAttribute('stroke'));
+    om.querySelector('b').replaceWith(nm.querySelector('b'));
+  });
+}
+
+/* ===== Eficiência: vem da gravidade 0–7 que o TEM já calcula (severity() em rules.ts) =====
+   Não mede a qualidade das respostas: mostra o quanto a conversa está gastando bem a cota.
+   0 = A · 1–2 = B · 3 = C · 4–5 = D · 6–7 = E; o número é a mesma gravidade em 0–100 (100 = nada a melhorar). */
+const GRADE = ['A', 'B', 'B', 'C', 'D', 'D', 'E', 'E'];
+const GRADE_SEV = { A: 'ok', B: 'ok', C: 'warn', D: 'orange', E: 'crit' };
+const health = g => { const L = GRADE[g]; return { letter: L, score: Math.round(100 - g * 100 / 7), sev: GRADE_SEV[L] }; };
+const gradeBox = (h, size = 17) => `<span class="grade" style="background:${C[h.sev]};width:${size}px;height:${size}px;font-size:${Math.round(size * .62)}px">${h.letter}</span>`;
+const MK = { ok: ['✓', 'var(--ok)'], warn: ['!', 'var(--warn)'], bad: ['✕', 'var(--crit)'] };
+
+/* ===== Avisos de exemplo ===== */
+const S = {
+  ok:     { sev: 'ok', g: 0, signals: [['ok', 'Conversa pequena', '55 mil de 250 mil'], ['ok', 'Memória rápida ativa', 'expira em 52 min'], ['ok', 'Sem pausa longa', ''], ['ok', 'Modelo combina com o trabalho', 'Sonnet'], ['ok', 'Sem trocas no meio', ''], ['ok', 'Semana tranquila', '34%']],
+            ctx: 22, ctxTxt: '55 mil', cache: 52, model: 'Sonnet 4.5', h5: 18, wk: 34,
+            dTitle: 'Tudo certo', dText: 'Nada para fazer agora. A memória rápida está ativa, a conversa é pequena e o modelo combina com o trabalho.' },
+  warn:   { sev: 'warn', g: 1, signals: [['warn', 'Opus em conversa de rotina', 'só mensagens e leituras'], ['ok', 'Conversa média', '126 mil de 250 mil'], ['ok', 'Memória rápida ativa', 'expira em 47 min'], ['ok', 'Sem pausa longa', ''], ['ok', 'Sem trocas no meio', ''], ['ok', 'Semana', '61%']],
+            title: 'Conversa longa no Opus — abra nova no Sonnet', cmd: '/model sonnet', ctx: 51, ctxTxt: '126 mil', cache: 47, model: 'Opus 4.5', h5: 42, wk: 61,
+            dTitle: 'O Sonnet basta aqui',
+            dText: 'As últimas respostas foram só mensagens e leituras, sem edição pesada. Como a conversa já cresceu, trocar no meio relê tudo sem a memória rápida: abra uma conversa nova no Sonnet — ela lê sozinha a nota de continuidade.',
+            cmdNote: 'use ao abrir a próxima conversa', focus: ['model', 'ctx'] },
+  orange: { sev: 'orange', g: 4, signals: [['bad', 'Conversa passou do ideal', '261 mil de 250 mil'], ['ok', 'Memória rápida ativa', 'expira em 38 min'], ['ok', 'Sem pausa longa', ''], ['ok', 'Modelo combina com o trabalho', 'Sonnet'], ['ok', 'Sem trocas no meio', ''], ['ok', 'Semana', '66%']],
+            title: 'Conversa grande: cada mensagem relê <em>261 mil tokens</em>. Resuma antes de seguir.', cmd: '/compact', cmdFull: '/compact manter: objetivo atual, decisões, erros abertos e próximos passos', focus: ['ctx'], ctx: 104, ctxTxt: '261 mil', cache: 38, model: 'Sonnet 4.5', h5: 57, wk: 66,
+            dTitle: 'A conversa ficou grande', dText: 'Cada mensagem relê os 261 mil tokens da conversa. Resumir guarda o importante e deixa as próximas respostas bem mais baratas. Mudou de assunto? Prefira /clear.' },
+  crit:   { sev: 'crit', g: 7, signals: [['bad', 'Memória rápida expirou', 'há 12 min'], ['bad', 'Pausa longa com conversa grande', '1h10 parado'], ['warn', 'Conversa grande', '180 mil de 250 mil'], ['bad', 'Semana quase no fim', '92%'], ['ok', 'Sem trocas no meio', '']],
+            title: 'A cobra vai fumar! Cache expirou: a próxima mensagem relê <em>180 mil tokens</em>', cmd: '/clear', focus: ['cache', 'ctx'], ctx: 72, ctxTxt: '180 mil', cache: 0, model: 'Opus 4.5', h5: 64, wk: 92,
+            dTitle: 'A memória rápida expirou',
+            dText: 'Você ficou mais de 1h parado com uma conversa grande. A próxima mensagem relê tudo a preço cheio. Onde você parou foi anotado há 4 min: depois do /clear, peça “continue de onde paramos”.' },
+};
+/* ===== Atividade do Claude (session.state + tool.call) ===== */
+const A = {
+  idle:  { act: 'idle',    text: 'Tudo certo.',          ic: '' },
+  read:  { act: 'busy',    text: 'Lendo arquivos…',     ic: '◔' },
+  edit:  { act: 'busy',    text: 'Editando…',           ic: '✎' },
+  bash:  { act: 'busy',    text: 'Rodando um comando…', ic: '›_' },
+  think: { act: 'busy',    text: 'Pensando…',           ic: '…' },
+  web:   { act: 'busy',    text: 'Pesquisando na web…', ic: '◎' },
+  agent: { act: 'busy',    text: 'Delegando a um subagente…', ic: '⇄' },
+  ok:    { act: 'waiting', text: 'Esperando seu OK',    ic: '!' },
+};
+/* a cobra: alerta vermelho > trabalhando > esperando (parada) > sentinela */
+const mascotOf = (d, a) => d.sev === 'crit' ? 'alert' : a.act === 'busy' ? 'work' : a.act === 'waiting' ? 'wait' : 'calm';
+const phraseOf = (d, a) => d.title || a.text;
+
+function details(d, a) {
+  const g = (pct, color, n, l, x) => `<div class="gauge">${ring(pct, color, 40, 4.5)}<span class="n">${n}</span><span class="l">${l}</span><span class="x">${x}</span></div>`;
+  return `<div class="scroll">
+    <div class="span2 alert-box"><div>
+      <h3>${d.dTitle}</h3><p>${d.dText}</p>
+      ${d.cmd ? `<span class="cmd"><code>${d.cmdFull || d.cmd}</code>${d.cmdNote ? `<span class="small">${d.cmdNote}</span>` : ''}<button class="btn">copiar</button></span>` : ''}
+    </div></div>
+    <div class="span2"><h4>Quando cada limite renova</h4><div class="kv">
+      <span>Memória rápida (cache)</span><span>${d.cache <= 0 ? 'expirou às 13:02 (há 12 min); a próxima mensagem cria de novo, a preço cheio' : `expira às 15:12 se ninguém escrever; cada resposta renova por 1h`}</span>
+      <span>Últimas 5 horas</span><span>${d.h5}% usado · renova às 16:40</span>
+      <span>Semana</span><span>${d.wk}% usado · renova quinta, 09:00</span>
+      <span>Conversa</span><span>${d.ctxTxt} de 250 mil (o ideal do TEM) · ${d.model}</span>
+    </div></div>
+    <div class="span2"><h4>Por que a eficiência está ${health(d.g).letter}</h4>
+      <ul class="signals">${d.signals.map(([k, t, v]) => `<li><span class="mk" style="color:${MK[k][1]}">${MK[k][0]}</span><b>${t}</b>${v ? ` · ${v}` : ''}</li>`).join('')}</ul>
+      <p style="margin:6px 0 0;font-size:12px;color:var(--faint)">A eficiência não avalia as respostas do Claude: mostra o quanto esta conversa está gastando bem a sua cota.</p></div>
+    <div><h4>Últimas respostas</h4><ul class="turns">
+      <li><span class="t">14:12</span><b>Leu 4 arquivos</b><span class="tag">leve</span></li>
+      <li><span class="t">14:09</span><b>Respondeu uma pergunta</b><span class="tag">leve</span></li>
+      <li><span class="t">14:03</span><b>Editou 2 arquivos, rodou testes</b><span class="tag">pesado</span></li>
+      <li><span class="t">13:58</span><b>Pesquisou no código</b><span class="tag">leve</span></li>
+    </ul></div>
+    <div class="span2 facts"><span>⎇ main</span><span>⏱ sessão de 1h30</span><span>🔧 37 ferramentas usadas</span><span>🔖 nota de continuidade salva há 4 min</span></div>
+    <div><h4>Nota de continuidade</h4><div class="kv"><span>Salva</span><span>há 4 min</span><span>Arquivo</span><span><code>docs/tem/STATE-auto.md</code></span></div>
+      <p style="margin:6px 0 0;font-size:12px;color:var(--faint)">Depois de um <code>/clear</code>, peça “continue de onde paramos”: a nova conversa lê esta nota sozinha.</p>
+    </div>
+  </div>`;
+}
+
+function band(d, a = A.idle, size = 'normal', opts = {}) {
+  const action = d.cmd ? `<i class="btnrow"></i><button class="btn use" title="Põe ${d.cmdFull || d.cmd} na caixa de mensagem; você confere e envia com Enter">usar <code>${d.cmd}${d.cmdFull ? '…' : ''}</code></button>` : '';
+  // ícone de status: a atividade quando o Claude trabalha ou espera; senão, a gravidade
+  // ícone: ✓ verde tudo certo · ? laranja esperando seu OK · ampulheta cache acabando · seta vermelha eficiência caindo · girando trabalhando
+  const kind = d.sev === 'crit' ? 'down' : a.act === 'waiting' ? 'ask' : a.act === 'busy' ? 'spin' : d.sev === 'ok' ? 'ok' : d.cooling ? 'hourglass' : 'info';
+  const st = { down: '↓', ask: '?', spin: '', ok: '✓', hourglass: '⧗', info: 'i' }[kind];
+  const actk = Object.keys(A).find(k => A[k] === a) || 'idle';
+  return `<div class="band" data-sev="${d.sev}" data-act="${a.act}" data-actk="${actk}" data-size="${size}"${opts.id ? ` id="${opts.id}"` : ''}>
+    <div class="main">
+      <span class="perch">${cobraDet(mascotOf(d, a), 54)}${cobra(mascotOf(d, a), 26, 'mini')}</span>
+      <div class="lines">
+        <div class="msg"><i class="dot"></i><span class="brand">TEM</span><span class="st k-${kind}" title="${a.act === 'idle' ? '' : a.text}">${st}</span><span class="title">${phraseOf(d, a)}</span><span class="fb" hidden></span>${action}<span class="chip chip-top" title="Modelo atual">${d.model.split(' ')[0]}</span></div>
+        ${meters(d)}
+      </div>
+      <div class="ctl"><button class="icon-btn exp" data-go="${size === 'max' ? 'normal' : 'max'}" title="Detalhes">▾</button>
+        <button class="icon-btn" data-go="${size === 'min' ? 'normal' : 'min'}" title="${size === 'min' ? 'Tamanho normal' : 'Faixa mínima'} (fica salvo)">${size === 'min' ? '+' : '–'}</button></div>
+    </div>
+    <div class="more"><div>${details(d, a)}</div></div>
+  </div>`;
+}
+function frame(label, inner, status) {
+  return `<div class="frame"><div class="label">${label}</div>${inner}
+    <div class="prompt"><span class="ph">Responder ao Claude…</span><div class="row"><span>+ ⚙</span><span>↵</span></div></div>
+    ${status ? `<div class="statusline">${status}</div>` : ''}</div>`;
+}
+/* troca de tamanho sem redesenhar: a cobra e as transições continuam */
+function setSize(el, size) {
+  el.dataset.size = size;
+  const [exp, mm] = el.querySelectorAll('.ctl .icon-btn');
+  exp.dataset.go = size === 'max' ? 'normal' : 'max';
+  mm.dataset.go = size === 'min' ? 'normal' : 'min'; mm.textContent = size === 'min' ? '+' : '–';
+  mm.title = (size === 'min' ? 'Tamanho normal' : 'Faixa mínima') + ' (fica salvo)';
+}
+/* "usar /clear": o mod põe o comando na caixa de mensagem (a pessoa confere e envia com Enter); aqui só o retorno de ~3 s */
+function flash(el, text, ms = 3000) {
+  const fb = el.querySelector('.fb'), title = el.querySelector('.title'); if (!fb) return;
+  fb.textContent = '✓ ' + text; fb.hidden = false; title.hidden = true;
+  clearTimeout(el._fb); el._fb = setTimeout(() => { fb.hidden = true; title.hidden = false; }, ms);
+}
+document.addEventListener('click', ev => {
+  const u = ev.target.closest('.band .btn.use');
+  if (u) return flash(u.closest('.band'), 'Comando na caixa de mensagem: envie com Enter quando quiser.');
+  const b = ev.target.closest('.band [data-go]'); if (!b) return;
+  const el = b.closest('.band'), go = b.dataset.go; setSize(el, go);
+  if (el.id === 'live-band') { localStorage.setItem('tem-size', go); syncPick(); }
+});
+
+/* ===== Seções estáticas ===== */
+document.getElementById('normals').innerHTML =
+  frame('Tudo certo, parado — cobra sentinela, uma baforada a cada ~5 s', band(S.ok, A.idle)) +
+  frame('Trabalhando — a frase diz o que o Claude faz; fumaça frequente', band(S.ok, A.edit)) +
+  frame('Esperando seu OK — cobra parada (sem fumaça)', band(S.ok, A.ok)) +
+  frame('Atenção — amarelo', band(S.warn, A.idle)) +
+  frame('Agir em breve — laranja (com o Claude lendo arquivos: ícone ao lado)', band(S.orange, A.read)) +
+  frame('Crítico — vermelho', band(S.crit, A.idle));
+document.getElementById('widths').innerHTML = [1280, 1000, 760, 560, 420, 340].map(w =>
+  `<div class="wscroll"><div class="wpair">${['light', 'dark'].map(t =>
+    `<div class="wcase" data-theme="${t}" style="width:${w}px">${frame(`${w}px · ${t === 'light' ? 'claro' : 'escuro'}`, band(S.crit, A.idle))}</div>`).join('')}</div></div>`).join('');
+(function () {
+  const sl = document.getElementById('wslider'), box = document.getElementById('wlive'), val = document.getElementById('wval');
+  box.innerHTML = frame('Arraste o controle: a faixa se ajusta ao vivo', band(S.orange, A.read));
+  sl.oninput = () => { box.style.width = sl.value + 'px'; val.textContent = sl.value + 'px'; };
+})();
+document.getElementById('mins').innerHTML =
+  frame('Mínima — tudo certo', band(S.ok, A.idle, 'min')) +
+  frame('Mínima — editando', band(S.ok, A.edit, 'min')) +
+  frame('Mínima — atenção', band(S.warn, A.idle, 'min')) +
+  frame('Mínima — crítico (ponto pulsando, botão fica)', band(S.crit, A.idle, 'min'));
+document.getElementById('maxes').innerHTML =
+  frame('Expandida — com aviso (amarelo)', band(S.warn, A.idle, 'max')) +
+  frame('Expandida — tudo certo', band(S.ok, A.idle, 'max'));
+
+/* ===== Tabela de atividades ===== */
+const rows = [
+  ['session.state: idle', A.idle, 'sentinela: uma baforada a cada ~5 s'],
+  ['tool.call: Read, Grep, Glob', A.read, 'fumaça frequente'],
+  ['tool.call: Edit, Write', A.edit, 'fumaça frequente'],
+  ['tool.call: Bash', A.bash, 'fumaça frequente'],
+  ['tool.call: WebFetch, WebSearch', A.web, 'fumaça frequente'],
+  ['tool.call: Agent', A.agent, 'fumaça frequente'],
+  ['session.state: busy (sem ferramenta)', A.think, 'fumaça frequente'],
+  ['session.state: waiting (permission prompt)', A.ok, 'parada, sem fumaça'],
+];
+document.getElementById('acts').innerHTML = `<table class="acts"><tr><th>O app avisa</th><th>Frase na faixa</th><th>Cobra</th></tr>
+  ${rows.map(([ev, a, c]) => `<tr><td>${ev}</td><td><b>${a.text}</b></td><td style="display:flex;align-items:center;gap:8px">${cobra(mascotOf(S.ok, a), 30, 'mini')}${c}</td></tr>`).join('')}</table>`;
+
+/* ===== Toast + status line ===== */
+const dot = { ok: '🟢', warn: '🟡', orange: '🟠', crit: '🔴' };
+const statusOf = (d, a) => `${dot[d.sev]} ${d.title ? d.dTitle : a.text} · eficiência ${health(d.g).letter} · ${d.model} · conversa ${d.ctx}% · cache ${d.cache <= 0 ? 'expirou' : d.cache + ' min'} · 5h ${d.h5}% · semana ${d.wk}%`;
+document.getElementById('toasts').innerHTML =
+  `<div class="toast">${cobra('alert', 30, 'mini')}<span><b>A cobra vai fumar!</b> Cache expirou com conversa grande — copie <code>/clear</code> na faixa.</span></div>` +
+  frame('Linha de status — editando', '', statusOf(S.ok, A.edit)) +
+  frame('Linha de status — atenção', '', statusOf(S.warn, A.idle));
+
+/* ===== Mascote ===== */
+const MSTATES = [['calm', 'Sentinela', 'tudo certo, parado: 1 baforada a cada ~5 s'], ['work', 'Trabalhando', 'baforadas frequentes'], ['wait', 'Esperando você', 'parada, sem fumaça'], ['alert', 'Alerta vermelho', '“A cobra vai fumar!” · boca aberta + fumaça densa']];
+document.getElementById('mascots').innerHTML = MSTATES.map(([s, t, x]) => `<figure class="mrow">
+  <figcaption><b>${t}</b><br>${x}</figcaption>
+  <div class="mgroup"><div class="size-row">${[26, 30].map(n => cobra(s, n, 'mini')).join('')}</div><span>simples · mínima 26 / toast 30px</span></div>
+  <div class="mgroup"><div class="size-row">${cobraDet(s, 54)}</div><span>faixa normal · 54px (detalhada)</span></div>
+</figure>`).join('');
+document.getElementById('logo').innerHTML = cobra('work', 40, 'mini');
+
+/* ===== Demonstração ao vivo (o JS aqui só troca o estado; a animação é CSS) ===== */
+const live = { d: 'ok', a: 'idle', size: ['min', 'normal', 'max'].includes(localStorage.getItem('tem-size')) ? localStorage.getItem('tem-size') : 'normal' };
+function syncPick() {
+  const el = document.getElementById('live-band'); if (el) live.size = el.dataset.size;
+  document.querySelectorAll('#live [data-pick]').forEach(b => {
+    const [k, v] = b.dataset.pick.split(':'); b.setAttribute('aria-pressed', String(live[k] === v));
+  });
+}
+(function () {
+  const box = document.getElementById('live');
+  const pick = (k, list) => list.map(([v, t]) => `<button data-pick="${k}:${v}">${t}</button>`).join('');
+  box.innerHTML = `<div class="frame">
+    <div class="pick">Tamanho: ${pick('size', [['min', 'Mínima'], ['normal', 'Normal'], ['max', 'Expandida ▾']])}</div>
+    <div class="pick">Aviso: ${pick('d', [['ok', 'Nenhum'], ['warn', 'Amarelo'], ['orange', 'Laranja'], ['crit', 'Vermelho']])}</div>
+    <div class="pick">Medidores: <button id="shuffle">Mudar valores (ver os anéis animarem)</button> <button id="refill">Recarregar a faixa (anéis enchem do zero)</button></div>
+    <div class="pick">Claude: ${pick('a', [['idle', 'Parado'], ['read', 'Lendo'], ['edit', 'Editando'], ['bash', 'Comando'], ['think', 'Pensando'], ['ok', 'Esperando seu OK']])} <button id="doclear">Simular /clear (faíscas)</button></div>
+    <div class="chat">… última resposta do Claude …</div>
+    ${band(S[live.d], A[live.a], live.size, { id: 'live-band' })}
+    <div class="prompt"><span class="ph">Responder ao Claude…</span><div class="row"><span>+ ⚙</span><span>↵</span></div></div></div>`;
+  syncPick();
+  const rnd = (a, b) => Math.round(a + Math.random() * (b - a));
+  document.getElementById('shuffle').onclick = () => {
+    const d = S[live.d]; Object.assign(d, { ctx: rnd(5, 110), cache: rnd(-5, 60), h5: rnd(3, 98), wk: rnd(10, 97) });
+    if (d.cache < 0) d.cache = 0;
+    d.ctxTxt = Math.round(d.ctx * 2.5) + ' mil';
+    updateMeters(document.getElementById('live-band'), d);
+  };
+  document.getElementById('doclear').onclick = () => {
+    live.d = 'ok'; document.querySelector('#live [data-pick="d:ok"]').click();
+    const el = document.getElementById('live-band'), c = el.querySelector('.cobra-full');
+    c.classList.remove('sparkle'); void c.offsetWidth; c.classList.add('sparkle');
+    flash(el, 'Tudo limpo de novo.', 4000);
+  };
+  document.getElementById('refill').onclick = () => {
+    const el = document.getElementById('live-band'), m = el.querySelector('.meters'), fresh = document.createElement('div');
+    fresh.innerHTML = meters(S[live.d]); m.replaceWith(fresh.firstElementChild);
+  };
+  box.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-pick]'); if (!b) return;
+    const [k, v] = b.dataset.pick.split(':'); live[k] = v;
+    const el = document.getElementById('live-band');
+    if (k === 'size') { setSize(el, v); localStorage.setItem('tem-size', v); return syncPick(); }
+    // troca o conteúdo, mas mantém a cobra e a caixa: as transições rodam
+    const d = S[live.d], a = A[live.a], fresh = document.createElement('div');
+    fresh.innerHTML = band(d, a, el.dataset.size);
+    const nb = fresh.firstElementChild;
+    el.dataset.sev = nb.dataset.sev; el.dataset.act = nb.dataset.act; el.dataset.actk = nb.dataset.actk;
+    for (const sel of ['.msg', '.meters']) el.querySelector(sel).replaceWith(nb.querySelector(sel));
+    el.querySelector('.act-ic')?.remove(); const ic = nb.querySelector('.act-ic'); if (ic) el.querySelector('.meters').before(ic);
+    const sc = el.querySelector('.scroll'), nsc = nb.querySelector('.scroll');
+    sc.replaceWith(nsc);
+    el.querySelectorAll('.cobra').forEach(c => { c.dataset.state = mascotOf(d, a); });
+    syncPick();
+  });
+})();
+
+/* ===== Interações da prévia ===== */
+(function () {
+  const mq = matchMedia('(prefers-reduced-motion: reduce)'), m = document.getElementById('root'), btn = document.getElementById('motionBtn');
+  let ignore = false;
+  const sync = () => { m.classList.toggle('reduced', mq.matches && !ignore); btn.hidden = !mq.matches;
+    btn.textContent = ignore ? 'Respeitar “reduzir movimento”' : 'Sistema pede menos movimento — ver animações mesmo assim'; };
+  btn.onclick = () => { ignore = !ignore; sync(); }; mq.addEventListener('change', sync); sync();
+})();
+const root = document.documentElement, main = document.getElementById('root');
+const setTheme = t => { root.dataset.theme = t; document.getElementById('themeBtn').textContent = t === 'dark' ? 'Tema claro' : 'Tema escuro'; };
+/* ?foto=normal|aviso|expandida: só uma faixa, para gerar as imagens do README */
+(function () {
+  const q = new URLSearchParams(location.search), foto = q.get('foto'); if (!foto) return;
+  const pick = { normal: [S.ok, A.edit, 'normal'], aviso: [S.crit, A.idle, 'normal'], expandida: [S.warn, A.idle, 'max'] }[foto];
+  if (!pick) return;
+  main.innerHTML = `<div id="foto" style="width:${q.get('w') || 860}px">${frame('', band(pick[0], pick[1], pick[2]))}</div>`;
+  main.classList.remove('anim'); main.style.padding = '12px'; main.style.maxWidth = 'none';
+  document.querySelector('#foto .label').remove();
+})();
+setTheme(new URLSearchParams(location.search).get('tema') === 'escuro' || (!location.search && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light');
+document.getElementById('themeBtn').onclick = () => setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+document.getElementById('animBtn').onclick = e => { main.classList.toggle('anim'); e.target.textContent = 'Animações: ' + (main.classList.contains('anim') ? 'ligadas' : 'desligadas'); };
+</script>
+</body>
+</html>

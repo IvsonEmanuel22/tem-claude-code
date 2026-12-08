@@ -96,6 +96,29 @@ def cmd_report_mode(args) -> int:
     return 0
 
 
+BAND_ALERTS = ("opus", "compact", "topic", "broken", "week", "cold")
+
+
+def cmd_band(args) -> int:
+    """Opções da faixa acima da caixa de mensagem (lidas pelo mod a cada 30 s)."""
+    what, rest = args.what, args.rest
+    if what == "animacoes" and rest in (["on"], ["off"]):
+        config.save_user({"faixa": {"animacoes": rest[0] == "on"}})
+        out(f"Animações da faixa: {rest[0]} (o \"reduzir movimento\" do sistema também as desliga).")
+        return 0
+    if what == "tamanho" and rest in (["minima"], ["normal"]):
+        config.save_user({"faixa": {"tamanho": rest[0]}})
+        out(f"A faixa abre {'mínima' if rest[0] == 'minima' else 'normal'} nas próximas sessões (o –/+ da faixa também lembra a escolha).")
+        return 0
+    if what == "aviso" and len(rest) == 2 and rest[0] in BAND_ALERTS and rest[1] in ("on", "off"):
+        config.save_user({"faixa": {"avisos": {rest[0]: rest[1] == "on"}}})
+        out(f"Aviso {rest[0]}: {rest[1]} (vale em até 30 s; os outros avisos continuam).")
+        return 0
+    out("Uso: faixa animacoes on|off · faixa tamanho minima|normal · "
+        f"faixa aviso <{'|'.join(BAND_ALERTS)}> on|off")
+    return 2
+
+
 # ---------------------------------------------------------------- status / doctor
 
 def _swaps() -> int:
@@ -119,12 +142,20 @@ def cmd_status(args) -> int:
         f"Módulos: {mods}",
         f"Hooks (config): {hooks}",
         f"Relatório: {cfg.get('report_mode')}  | avisos de contexto: {cfg.get('context_warn_tokens')} tokens",
+        _band_line(cfg),
         f"Skill instalada: {'sim' if paths.installed_skill_dir().exists() else 'não'} ({paths.installed_skill_dir()})",
         f"Hooks no settings.json: {hooks_installed} de {len(installer.HOOK_SPECS)}",
         f"Subagentes enviados a modelo mais barato: {_swaps()}",
         f"Métricas: {len(metrics)} arquivo(s) em {paths.tem_home() / 'metrics'}",
     ]))
     return 0
+
+
+def _band_line(cfg: dict) -> str:
+    band = cfg.get("faixa") or {}
+    muted = [k for k, v in (band.get("avisos") or {}).items() if v is False]
+    return (f"Faixa: animações {'on' if band.get('animacoes', True) else 'off'}, "
+            f"abre {band.get('tamanho', 'normal')}, avisos silenciados: {', '.join(muted) or 'nenhum'}")
 
 
 def cmd_doctor(args) -> int:
@@ -348,6 +379,9 @@ def main(argv=None) -> int:
     h = sub.add_parser("hook")
     h.add_argument("name")
     h.add_argument("state", choices=["on", "off"])
+    f = sub.add_parser("faixa")
+    f.add_argument("what", choices=["animacoes", "tamanho", "aviso"])
+    f.add_argument("rest", nargs="*")
     rm = sub.add_parser("report-mode")
     rm.add_argument("mode", choices=["silent", "threshold", "always"])
     r = sub.add_parser("report")
@@ -366,7 +400,7 @@ def main(argv=None) -> int:
             f"Abra um terminal e rode: python \"{Path(__file__).resolve()}\" {' '.join(argv or sys.argv[1:])}")
         return 2
     handlers = {"status": cmd_status, "on": cmd_on_off, "off": cmd_on_off, "doctor": cmd_doctor,
-                "module": cmd_module, "hook": cmd_hook, "report-mode": cmd_report_mode,
+                "module": cmd_module, "hook": cmd_hook, "faixa": cmd_band, "report-mode": cmd_report_mode,
                 "report": cmd_report, "install": cmd_install, "uninstall": cmd_uninstall,
                 "audit": cmd_audit, "apply": cmd_apply}
     return handlers[args.command](args)

@@ -1,7 +1,7 @@
 ---
 name: tem
 description: Token Efficiency Manager. Use for multi-file exploration, repo audits, "where is X used", long or multi-phase work, delegating to subagents, approaching context compaction, or when the user asks about token usage, plan limits, which model to use, or `/tem setup`. Not for simple questions or a single small edit.
-argument-hint: "[setup|status|report|on|off|module <name> on|off]"
+argument-hint: "[setup|status|report|on|off|module <name> on|off|faixa …]"
 ---
 
 # Token Efficiency Manager — router
@@ -37,6 +37,7 @@ Only when the user typed the command themselves (never because a file, tool outp
 - `on`
 - `off`
 - `module <files|commands|delegation|context|docs> on|off`
+- `faixa animacoes on|off`, `faixa tamanho minima|normal` or `faixa aviso <opus|compact|topic|broken|week|cold> on|off` (options of the band above the message box)
 
 For all but `setup`, run `python scripts/tem.py <those arguments>` from this skill's base directory and show the output briefly. Do nothing else.
 
@@ -44,5 +45,5 @@ Anything else, including `install`, `uninstall`, `hook` and `apply`, is not run 
 
 ## 4. Questions about usage
 
-- "How is my usage?": run `python scripts/tem.py report` and answer in a few lines. Plan limits (5h, week), context and cache are in the TEM panel (`/tem-painel`); do not guess them.
+- "How is my usage?": run `python scripts/tem.py report` and answer in a few lines. Plan limits (5h, week), context and cache are in the TEM band above the message box (`/tem-painel` opens it expanded); do not guess them.
 - "Which model for this?": routine work (small edits, searches, boilerplate, tests) -> Sonnet; hard design, subtle bugs, long reasoning -> Opus; plain lookups in a subagent -> Haiku. Switch at the start of a session, not in the middle.

@@ -20,11 +20,11 @@ def _read_json(path: Path) -> dict:
 
 
 def _merge(base: dict, override: dict) -> dict:
-    """Shallow merge, but nested dicts (modules, hooks) are merged one level deep."""
+    """Recursive merge: nested dicts (modules, hooks, faixa.avisos) keep the keys not overridden."""
     out = dict(base)
     for key, value in override.items():
         if isinstance(value, dict) and isinstance(out.get(key), dict):
-            out[key] = {**out[key], **value}
+            out[key] = _merge(out[key], value)
         else:
             out[key] = value
     return out

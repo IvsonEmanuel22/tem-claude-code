@@ -1,7 +1,7 @@
 # TEM · Token Efficiency Manager
 
 ![status](https://img.shields.io/badge/status-beta-orange)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.2--beta-blue)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.3.0--beta-blue)
 ![licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![plataforma](https://img.shields.io/badge/testado%20em-Windows-lightgrey)
@@ -13,24 +13,24 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
 > Projeto independente, feito por um usuário. **Não é oficial nem endossado pela Anthropic.**
 
 <p>
-  <img src="docs/images/faixa-claro.png" alt="Faixa de alerta do TEM no tema claro: a memória rápida expirou, botão Copiar /clear" width="100%">
-  <img src="docs/images/faixa-escuro.png" alt="A mesma faixa no tema escuro" width="100%">
+  <img src="docs/images/v030-normal-claro.png" alt="Faixa do TEM no tema claro: a Cobra Fumando, Editando…, eficiência A 100 e os anéis de conversa, cache, 5h e semana" width="100%">
+  <img src="docs/images/v030-aviso-escuro.png" alt="A faixa no vermelho, tema escuro: A cobra vai fumar! Cache expirou: a próxima mensagem relê 180 mil tokens, botão usar /clear" width="100%">
 </p>
 
-<sub>As imagens são prévias geradas a partir do código do indicador, imitando o estilo do app; não são capturas de tela. A aparência final é a do app.</sub>
+<sub>As imagens são da prévia do visual (HTML gerado a partir do mesmo desenho do mod), imitando o estilo do app; não são capturas de tela. A aparência final é a do app.</sub>
 
 ## O que ele faz
 
 ### 1. Indicador no app desktop (não gasta tokens)
 
-- **Linha de status** sempre visível: semáforo, modelo, tamanho da conversa e uso da semana.
-- **Faixa acima da caixa de mensagem**, só quando há algo a fazer, com o motivo e o botão para copiar o comando.
-- **Aviso rápido (toast)** só quando o alerta fica vermelho.
-- **Painel** quando você pedir (`/tem-painel`): modelo, tamanho da conversa, "memória rápida" (cache) e uso do plano nas últimas 5 horas e na semana.
-
-| Painel (claro) | Painel (escuro) |
-|---|---|
-| <img src="docs/images/painel-claro.png" alt="Painel do TEM, tema claro" width="354"> | <img src="docs/images/painel-escuro.png" alt="Painel do TEM, tema escuro" width="354"> |
+- **Uma faixa só, acima da caixa de mensagem**, sempre visível, em dois andares:
+  - andar 1: a **Cobra Fumando**, o ícone de status (✓ tudo certo · ? esperando seu OK · ampulheta cache esfriando · seta para baixo eficiência caindo · girando enquanto trabalha), a frase do momento ("Lendo arquivos…", "Editando…", ou o aviso, com o número que importa em destaque) e o botão **usar /clear** (põe o comando na caixa de mensagem; você confere e envia com Enter; o TEM nunca executa nada sozinho);
+  - andar 2: **eficiência A–E** · anéis de **conversa** · **cache** (minutos que faltam) · **5h** · **semana** · o modelo. Passe o mouse num medidor para ver o que é e quando renova.
+- **Três tamanhos:** mínima (uma linha), normal e expandida (▾, com as explicações). O –/+ fica salvo entre sessões. `/tem-painel` abre a faixa já expandida.
+- **Responsiva:** se ajusta à largura da coluna do chat (tela dividida, painéis abertos, zoom): rótulos encurtam, o chip do modelo sobe, a frase quebra linha e, bem estreita, ela vira a mínima sozinha, ainda com a cor do alerta.
+- **Linha de status** com o resumo em texto, e **aviso rápido (toast)** só quando o alerta fica vermelho.
+- **Eficiência A–E** vem da mesma gravidade que escolhe o aviso. Ela **não avalia as respostas do Claude**: mostra o quanto a conversa está gastando bem a sua cota.
+- A cobra respira, solta fumaça e muda de pose com o estado; tudo em CSS, sem gastar tokens. "Reduzir movimento" do sistema e `/tem faixa animacoes off` deixam ela parada.
 
 ### 2. Alertas (um por vez, do mais caro ao menos caro)
 
@@ -44,11 +44,11 @@ Nunca executa `/clear`, `/compact` nem `/model` por você, e nunca troca o model
 | 🟡 | 75% ou mais do limite semanal | Guardar o Opus para o difícil |
 | 🟡 | Opus em uso sem trabalho pesado recente | `/model sonnet` (agora, se a conversa é pequena; senão, na próxima) |
 
-Clicando em **ver mais**, a faixa explica o porquê:
+Na faixa expandida (▾), o porquê do aviso, quando cada limite renova, os sinais que pesaram na eficiência e fatos da sessão (branch, duração, ferramentas usadas, nota de continuidade):
 
-<img src="docs/images/detalhe-escuro.png" alt="Cartão aberto explicando por que usar /clear" width="100%">
+<img src="docs/images/v030-expandida-claro.png" alt="Faixa expandida: O Sonnet basta aqui, quando cada limite renova e por que a eficiência está B" width="100%">
 
-Todos os estados: [tema claro](docs/images/previa-claro.png) · [tema escuro](docs/images/previa-escuro.png).
+Tema escuro: [normal](docs/images/v030-normal-escuro.png) · [aviso](docs/images/v030-aviso-escuro.png) · [expandida](docs/images/v030-expandida-escuro.png).
 
 ### 3. Três proteções automáticas
 
@@ -98,7 +98,7 @@ O TEM não comprime texto nem reescreve o histórico. Ele lembra você, na hora 
 
 ### Estado do beta
 
-Os testes automatizados passam no Windows e o instalador foi testado em uma pasta descartável. Ainda **não foram validados no uso real**: o desenho da faixa e do painel dentro do app, o botão de copiar, a mensagem segurada na tela do app, a nota num `/clear` de verdade, `/tem setup` ao vivo, o foco do `/compact` no `PreCompact` e a instalação no `~/.claude` de uso diário. É exatamente aí que o seu teste ajuda.
+Os testes automatizados passam no Windows e o instalador foi testado em uma pasta descartável. Ainda **não foram validados no uso real**: o desenho da faixa dentro do app (tamanhos, larguras, animações e a nitidez da cobra em 100/125/150%), o botão que põe o comando na caixa de mensagem, a mensagem segurada na tela do app, a nota num `/clear` de verdade, `/tem setup` ao vivo, o foco do `/compact` no `PreCompact` e a instalação no `~/.claude` de uso diário. É exatamente aí que o seu teste ajuda.
 
 ## Instalação
 
@@ -166,16 +166,19 @@ O modelo da sua conversa e o modelo padrão, permissões, servidores MCP, `CLAUD
 
 ## Uso
 
-O dia a dia é só olhar a linha de status. Quando a faixa aparecer, clique em **Copiar**, cole na caixa de mensagem e envie, se concordar.
+O dia a dia é só olhar a faixa. Quando ela trouxer um aviso, clique em **usar /…**: o comando vai para a caixa de mensagem e você envia com Enter, se concordar. Se a caixa já tiver texto, ele é copiado em vez disso.
 
 | Dentro do Claude Code | Efeito |
 |---|---|
-| `/tem-painel` | Abre o painel |
+| `/tem-painel` | Abre a faixa já expandida (detalhes) |
 | `/tem setup` | Auditoria da configuração |
 | `/tem status` | O que está ligado |
 | `/tem report` | Uso dos últimos 7 dias (`--days N`) |
 | `/tem off` · `/tem on` | Pausa e reativa os hooks e a skill (o indicador continua; para tirá-lo, desinstale) |
 | `/tem module <nome> off` | Desliga um módulo (`files`, `commands`, `delegation`, `context`, `docs`) |
+| `/tem faixa animacoes off` · `on` | Deixa a cobra parada na pose sentinela |
+| `/tem faixa tamanho minima` · `normal` | Tamanho com que a faixa abre (o –/+ também lembra) |
+| `/tem faixa aviso <nome> off` · `on` | Silencia um tipo de aviso: `opus`, `compact`, `topic`, `broken`, `week`, `cold` |
 
 | No terminal, na pasta clonada | Efeito |
 |---|---|
@@ -235,6 +238,8 @@ Exemplos de alertas:
 
 - [x] **v0.1:** indicador, alertas, hooks e `/tem setup`.
 - [x] **v0.2:** nota automática, proteção de pausa cara e subagentes mais baratos.
+- [x] **v0.3:** faixa única com a Cobra Fumando, eficiência A–E, anéis, responsiva.
+- [ ] Poses da cobra por atividade (lupa ao ler, digitando ao editar…): a estrutura já existe, falta a arte.
 - [ ] Validar tudo no uso real, com os relatos de quem testar.
 - [ ] Validar no macOS e no Linux.
 - [ ] Medir o efeito no uso real.
@@ -261,7 +266,7 @@ claude plugin test src/mod
 
 ## English
 
-**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (a status line, an alert band above the prompt and an on-demand panel in the desktop app's Code tab), adds small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It never runs `/clear`, `/compact` or `/model` for you. Three things are automatic and can be turned off: a local "where you stopped" note (it copies excerpts of your requests into `docs/tem/` in each project, git-ignored), holding one message when you resume a large conversation after a long pause, and routing simple search subagents to a cheaper model. Everything stays on your machine, with no network calls.
+**TEM (Token Efficiency Manager)** is a beta habit assistant that helps your Claude Pro/Max quota last longer in Claude Code. It shows what is costing you right now (a status line and one responsive band above the prompt in the desktop app's Code tab, with the "Cobra Fumando" mascot, an A–E efficiency grade that rates quota use, not answer quality, and rings for context, cache, 5h and week; `/tem-painel` opens it expanded), adds small Python hooks, and a `/tem` skill (`/tem setup` audits your configuration). It never runs `/clear`, `/compact` or `/model` for you: its "use /clear" button only puts the command in the message box for you to send. Three things are automatic and can be turned off: a local "where you stopped" note (it copies excerpts of your requests into `docs/tem/` in each project, git-ignored), holding one message when you resume a large conversation after a long pause, and routing simple search subagents to a cheaper model. Everything stays on your machine, with no network calls.
 
 **The interface is in Brazilian Portuguese.** No savings percentage is promised: the project's own A/B tests did not prove savings. Tested on Windows only.
 

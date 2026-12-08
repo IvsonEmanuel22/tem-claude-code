@@ -11,5 +11,6 @@
   "precompact_max_chars": 1500,
   "note": {"min_interval_seconds": 180, "max_requests": 5},
   "cold_guard": {"idle_minutes": 55, "min_tokens": 150000},
-  "subagent_model": {"explore": "haiku", "other": "sonnet"}
+  "subagent_model": {"explore": "haiku", "other": "sonnet"},
+  "faixa": {"animacoes": true, "tamanho": "normal", "avisos": {}}
 }

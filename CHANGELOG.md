@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.0-beta (pré-lançamento)
+
+Novo visual: uma faixa só, acima da caixa de mensagem, no lugar da faixa de alerta e do painel.
+
+- **Faixa única em dois andares**, sempre visível: a Cobra Fumando, um ícone de status (✓, ?, ampulheta, seta para baixo, girando), a frase do momento e, no andar 2, **eficiência A–E** e anéis finos de conversa, cache (minutos que faltam), 5h e semana, mais o modelo.
+- **A frase acompanha o Claude** (`session.state` e a ferramenta em uso): "Lendo arquivos…", "Editando…", "Rodando um comando…", "Esperando seu OK". Com aviso, o número que importa vem em destaque ("relê **180 mil tokens**").
+- **Botão "usar /clear"**: põe o comando na caixa de mensagem para você conferir e enviar com Enter. Se a caixa já tem texto, copia em vez de apagar. Depois aparece "✓ … envie quando quiser" por 3 s; depois do `/clear`, "✓ Tudo limpo de novo." com faíscas em volta da cobra.
+- **Eficiência A–E**: a mesma gravidade 0–7 que escolhe o aviso (A e B verdes, C amarelo, D laranja, E vermelho). Não avalia as respostas: mostra o quanto a conversa gasta bem a cota. A expandida lista os sinais que pesaram.
+- **Três tamanhos** (mínima, normal, expandida ▾); o –/+ fica salvo entre sessões. **`/tem-painel` agora abre a faixa expandida**; o painel separado saiu.
+- **Responsiva** pela largura da coluna do chat: rótulos encurtam, depois viram só anel + número (o nome aparece ao passar o mouse), o chip do modelo sobe, a frase quebra linha e, bem estreita, a faixa vira a mínima sozinha, ainda com a cor do alerta.
+- **Expandida**: porquê do aviso, quando cada limite renova (horário do app), sinais da eficiência, últimas respostas e fatos da sessão (branch, duração, ferramentas usadas, nota de continuidade). Não mostra "tokens economizados": o TEM não mede economia.
+- **Cobra Fumando**: arte do projeto, em três resoluções (100% / 150% / 200%+) para ficar nítida; respira, fuma conforme o estado, treme uma vez no vermelho, mostra três pontinhos enquanto pensa e se inclina para o lado do mouse. Só CSS (transform e opacity), sem gastar tokens; "reduzir movimento" do sistema e `/tem faixa animacoes off` deixam ela parada. Poses por atividade já têm o lugar (com volta automática para a pose atual): falta a arte.
+- **Novos comandos** `/tem faixa animacoes on|off`, `/tem faixa tamanho minima|normal` e `/tem faixa aviso <opus|compact|topic|broken|week|cold> on|off` (no lugar do antigo "fechar"); `/tem status` mostra essas opções.
+
+Correção:
+- `config.json`: gravar uma opção num terceiro nível (`faixa.avisos.week`) apagava as outras do mesmo nível. O merge agora é recursivo.
+
+Para atualizar: `git pull` e rode `python src/scripts/tem.py install` de novo, num terminal fora do Claude Code. Conversas já abertas só mostram a faixa nova depois de sair do app por completo e abrir de novo.
+
 ## v0.2.2-beta (2026-12-08)
 
 - Leitura automática e condicional da nota de continuidade: ao abrir uma conversa nova ou depois do `/clear`, o Claude recebe uma linha (~40 tokens) dizendo que existe `STATE.md` na raiz do projeto e/ou a nota automática (`docs/tem/STATE-auto.md`), e há quanto tempo foi salva. Ele só lê o arquivo se o pedido continuar o trabalho anterior; perguntas soltas não gastam nada a mais. Nota com mais de 7 dias vem marcada como possivelmente desatualizada.

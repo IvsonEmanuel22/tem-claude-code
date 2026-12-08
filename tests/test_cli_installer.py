@@ -154,7 +154,7 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((self.h.claude / "skills" / "tem").exists())
         self.assertFalse((self.h.claude / "tem" / "config.json").exists())
         # The safe list still works from inside a session.
-        for cmd in (["status"], ["report"], ["off"], ["on"], ["module", "docs", "off"], ["install", "--dry-run"]):
+        for cmd in (["status"], ["report"], ["off"], ["on"], ["module", "docs", "off"], ["faixa", "tamanho", "normal"], ["install", "--dry-run"]):
             self.assertEqual(run_cli(*cmd, inside_claude=True).returncode, 0, cmd)
 
     def test_skill_router_allows_only_safe_commands(self):
@@ -174,6 +174,21 @@ class InstallerTests(unittest.TestCase):
         cfg = json.loads((self.h.claude / "tem" / "config.json").read_text())
         self.assertEqual(cfg, {"modules": {"delegation": False}, "hooks": {"pre_compact": False}})
         self.assertIn("delegation=off", run_cli("status").stdout.decode("utf-8"))
+
+    def test_band_options(self):
+        self.assertEqual(run_cli("faixa", "animacoes", "off").returncode, 0)
+        self.assertEqual(run_cli("faixa", "tamanho", "minima").returncode, 0)
+        self.assertEqual(run_cli("faixa", "aviso", "opus", "off").returncode, 0)
+        self.assertEqual(run_cli("faixa", "aviso", "week", "off").returncode, 0)
+        self.assertEqual(run_cli("faixa", "aviso", "week", "on").returncode, 0)
+        for bad in (["faixa", "aviso", "nope", "off"], ["faixa", "tamanho", "gigante"], ["faixa", "animacoes"]):
+            self.assertEqual(run_cli(*bad).returncode, 2, bad)
+        cfg = json.loads((self.h.claude / "tem" / "config.json").read_text())
+        self.assertEqual(cfg, {"faixa": {"animacoes": False, "tamanho": "minima", "avisos": {"opus": False, "week": True}}})
+        status = run_cli("status").stdout.decode("utf-8")
+        self.assertIn("Faixa: animações off, abre minima, avisos silenciados: opus", status)
+        # Mexer só na faixa vale de dentro de uma sessão (está na lista segura da skill).
+        self.assertEqual(run_cli("faixa", "animacoes", "on", inside_claude=True).returncode, 0)
 
 
 class ReportTests(unittest.TestCase):
